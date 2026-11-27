@@ -90,22 +90,6 @@
       background: var(--primary-soft); border: 1px solid rgba(var(--primary-rgb), 0.35); color: var(--primary);
     }
     @keyframes scroll { 0% { transform: translateX(0); } 100% { transform: translateX(-50%); } }
-    .chibi-dock { position: fixed; bottom: 14px; left: 14px; z-index: 40; display: flex; align-items: flex-end; gap: 10px; }
-    .dock-pill {
-      width: 44px; height: 44px; border-radius: 13px; background: #0a1018;
-      border: 2px solid var(--primary); color: var(--primary);
-      display: flex; align-items: center; justify-content: center;
-      font-size: 19px; text-decoration: none; box-shadow: 0 10px 26px rgba(0,0,0,0.75);
-    }
-    .dock-bubble {
-      max-width: 290px; background: rgba(10, 15, 24, 0.96); border: 1px solid var(--primary);
-      border-radius: 12px 12px 12px 2px; padding: 9px 12px;
-      font-family: var(--mono); font-size: 11.5px; color: var(--text);
-      box-shadow: 0 10px 28px rgba(0,0,0,0.8);
-      opacity: 0; transform: translateY(6px); pointer-events: none;
-      transition: opacity 0.18s ease, transform 0.18s ease;
-    }
-    .chibi-dock:hover .dock-bubble { opacity: 1; transform: translateY(0); pointer-events: auto; }
 
     /* Hero */
     .hero {
@@ -358,7 +342,7 @@
   <div class="omni-wrap">
     <nav class="omni-bar" aria-label="Studio 2201 Omni-Bar">
       <div class="brand-cluster">
-        <a class="brand-pill" href="https://studio2201.com">studio2201 // LAB</a>
+        <a class="brand-pill" href="https://studio2201.com/lab">studio2201 // LAB</a>
         <span class="status-pill">● KELP v2.3.1 · WAYLAND 45–50</span>
       </div>
       <div class="nav-links">
@@ -368,9 +352,8 @@
         <a href="https://studio2201.github.io/coral/">Coral</a>
         <a href="https://studio2201.github.io/seabed/">Seabed</a>
         <a href="https://studio2201.github.io/shoal/">Shoal</a>
-        <a href="https://studio2201.com/#products">CI/CD Gates</a>
-        <a href="https://ubermetroid.github.io/tuition-not-coffee">🎓 Tuition, Not Coffee</a>
-        <a href="https://github.com/UberMetroid">@UberMetroid</a>
+        <a href="https://studio2201.github.io/sonar/">Sonar</a>
+        <a href="https://studio2201.com/lab#products">CI/CD Gates</a>
       </div>
       <div class="theme-cluster" aria-label="Suite Theme Switcher">
         <button type="button" class="swatch" data-t="cyan" style="background:#6ad7e1" title="Ocean Cyan #6ad7e1" onclick="setSuiteTheme('cyan')"></button>
@@ -385,7 +368,7 @@
   <main class="container">
     <details class="agent-brief">
       <summary>[ // QUICK INSTALL &amp; AGENT BRIEF — gnome-extensions install --force kelp@studio2201.github.io.shell-extension.zip ]</summary>
-      <p>UUID: <code>kelp@studio2201.github.io</code> · Three Wayland layout modes (Octopus 2D Grid, Seahorse Scrolling Strip, Otter Floating) · Zero subprocesses, 0 shexli warnings · Part of the <a href="https://studio2201.com">Studio 2201</a> GNOME Suite by <a href="https://github.com/UberMetroid">@UberMetroid</a>.</p>
+      <p>UUID: <code>kelp@studio2201.github.io</code> · Three Wayland layout modes (Octopus 2D Grid, Seahorse Scrolling Strip, Otter Floating) · Zero subprocesses, 0 shexli warnings · Part of the <a href="https://studio2201.com">Studio 2201</a> GNOME Suite by <a href="https://github.com/studio2201">@studio2201</a>.</p>
     </details>
 
     <div class="hero">
@@ -399,7 +382,6 @@
         <a class="btn btn-primary" href="https://extensions.gnome.org/extension/11479/kelp/">🧩 Get it on GNOME Extensions</a>
         <a class="btn" href="https://github.com/studio2201/kelp/releases/latest">Download v2.3.1 Release</a>
         <a class="btn" href="https://github.com/studio2201/kelp">⭐ Star on GitHub</a>
-        <a class="btn" href="https://ubermetroid.github.io/tuition-not-coffee">🎓 Tuition, Not Coffee — Help send my daughter to college</a>
       </div>
 
       <div class="desktop-frame" aria-label="Kelp tiling preview">
@@ -686,17 +668,9 @@ gnome-extensions enable kelp@studio2201.github.io</code></pre>
     <div class="container">
       <p>
         <strong>Kelp</strong> (<code>kelp@studio2201.github.io</code>) · Released under <a href="https://github.com/studio2201/kelp/blob/main/LICENSE">GPL-3.0-or-later</a> · Derived from System76 Pop Shell.<br>
-        <a href="https://studio2201.com">studio2201.com</a> · <a href="https://studio2201.github.io/reef/">Reef Dock</a> · <a href="https://studio2201.github.io/tide/">Tide Launcher</a> · <a href="https://studio2201.github.io/coral/">Coral Grid</a> · <a href="https://studio2201.github.io/seabed/">Seabed Icons</a> · <a href="https://studio2201.github.io/shoal/">Shoal Tray</a> · <a href="https://github.com/UberMetroid">@UberMetroid</a> · <a href="https://ubermetroid.github.io/tuition-not-coffee">🎓 Tuition, Not Coffee</a>
+        <a href="https://studio2201.com">studio2201.com</a> · <a href="https://studio2201.github.io/reef/">Reef Dock</a> · <a href="https://studio2201.github.io/tide/">Tide Launcher</a> · <a href="https://studio2201.github.io/coral/">Coral Grid</a> · <a href="https://studio2201.github.io/seabed/">Seabed Icons</a> · <a href="https://studio2201.github.io/shoal/">Shoal Tray</a> · <a href="https://studio2201.github.io/sonar/">Sonar Audio</a> · <a href="https://github.com/studio2201">@studio2201</a>
       </p>
     </div>
   </footer>
-  <div class="chibi-dock">
-    <a class="dock-pill" href="https://ubermetroid.github.io/tuition-not-coffee" title="Tuition, Not Coffee">🎓</a>
-    <div class="dock-bubble">
-      <strong>STUDIO 2201 // KELP v2.3.1</strong><br>
-      <a href="https://studio2201.com">studio2201.com</a> · <a href="https://studio2201.github.io/reef/">Reef</a> · <a href="https://studio2201.github.io/tide/">Tide</a> · <a href="https://studio2201.github.io/coral/">Coral</a> · <a href="https://studio2201.github.io/seabed/">Seabed</a> · <a href="https://studio2201.github.io/shoal/">Shoal</a><br>
-      <a href="https://ubermetroid.github.io/tuition-not-coffee">🎓 Tuition, Not Coffee →</a>
-    </div>
-  </div>
 </body>
 </html>
