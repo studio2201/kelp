@@ -8,14 +8,13 @@
 [![GNOME Extensions](https://img.shields.io/badge/GNOME%20Extensions-Kelp%20%2311479-4a86cf?logo=gnome&logoColor=white)](https://extensions.gnome.org/extension/11479/kelp/)
 [![Release](https://img.shields.io/github/v/release/studio2201/kelp)](https://github.com/studio2201/kelp/releases/latest)
 [![License: GPL-3.0-or-later](https://img.shields.io/badge/License-GPL--3.0--or--later-blue.svg)](LICENSE)
-[![Sponsor: Tuition, Not Coffee](https://img.shields.io/badge/Sponsor-Tuition%2C%20Not%20Coffee%20%F0%9F%8E%93-2ec27e)](https://ubermetroid.github.io/tuition-not-coffee)
 [![Star on GitHub](https://img.shields.io/github/stars/studio2201/kelp?style=social)](https://github.com/studio2201/kelp)
 
 **Kelp** (`kelp@studio2201.github.io`) provides **three layout modes** — **Octopus (2D Grid)**, **Seahorse (Scrolling Strip)**, and **Otter (Floating)** — each with its own top-bar indicator icon (`kelp-octopus-symbolic.svg`, `kelp-seahorse-symbolic.svg`, `kelp-otter-symbolic.svg`), plus window stacking, active focus borders, and a 4-tab Libadwaita Settings & About dialog for **GNOME 45–50 on Wayland**.
 
 Built from System76's Pop Shell — stripped of legacy X11 and launcher bloat, and updated for modern GNOME (`45` through `50`, including Ubuntu 24.04+, Fedora, Arch, and Debian). Official project artwork is archived in [`brand/`](brand/) (`icon-512.png`, `icon-256.png`, `icon-160.png`, `favicon-64.png`).
 
-> 🎓 **Support Kelp — [Tuition, Not Coffee — Help send my daughter to college](https://ubermetroid.github.io/tuition-not-coffee)** · 🧩 [**Get Kelp on GNOME Extensions**](https://extensions.gnome.org/extension/11479/kelp/) · ⭐ [**Star studio2201/kelp on GitHub**](https://github.com/studio2201/kelp)
+> 🌐 [**Project Website (`studio2201.github.io/kelp`)**](https://studio2201.github.io/kelp/) · 🧩 [**Get Kelp on GNOME Extensions**](https://extensions.gnome.org/extension/11479/kelp/) · ⭐ [**Star studio2201/kelp on GitHub**](https://github.com/studio2201/kelp)
 
 ---
 
@@ -128,12 +127,11 @@ Because GNOME Shell extensions run inside your Wayland compositor process, Kelp 
 
 ---
 
-## 🎓 Sponsor / Support — Tuition, Not Coffee
+## Links
 
-If Kelp saves you time every day, please consider supporting the project:
-
-- 🎓 **Sponsor / Donate**: [**Tuition, Not Coffee — Help send my daughter to college**](https://ubermetroid.github.io/tuition-not-coffee)
+- 🌐 **Project Website**: [**studio2201.github.io/kelp**](https://studio2201.github.io/kelp/)
 - 🧩 **GNOME Extensions**: [**extensions.gnome.org/extension/11479/kelp/**](https://extensions.gnome.org/extension/11479/kelp/)
+- 🧪 **Studio 2201 Lab**: [**studio2201.com/lab**](https://studio2201.com/lab)
 - ⭐ **Star on GitHub**: [**github.com/studio2201/kelp**](https://github.com/studio2201/kelp)
 
 ---
