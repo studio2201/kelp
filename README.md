@@ -121,6 +121,7 @@ Because GNOME Shell extensions run inside your Wayland compositor process, Kelp 
 
 | GNOME Version | Distros | Status |
 | :--- | :--- | :--- |
+| **GNOME 51** | GNOME OS 51, Fedora 46+, Arch Linux, GNOME 51 | Supported (declared; verify on your distro) |
 | **GNOME 50** | Fedora 44+, Arch Linux, GNOME 50 | Supported |
 | **GNOME 48 / 49** | Fedora 42 / 43, Ubuntu 25.04 / 25.10, Debian Testing | Supported |
 | **GNOME 45 / 46 / 47** | Ubuntu 24.04 LTS, Debian 13, Fedora 39–41 | Supported |
