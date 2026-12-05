@@ -91,6 +91,7 @@ export class Ext extends Ecs.World {
         sw = new ShellWindow(entity, window, window.get_window_type(), this);
         sw.seq = seq;
         const tilable = sw.is_tilable(this);
+        log.debug(`window create: ${window.get_wm_class() ?? '?'} tilable=${tilable}`);
         sw.floating_rect = !this.auto_tiler || !tilable ? sw.rect() : null;
         this.windows.insert(entity, sw);
         this.monitors.insert(entity, [window.get_monitor(), sw.workspace_id()]);
