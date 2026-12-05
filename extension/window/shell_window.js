@@ -7,6 +7,22 @@ import { entity_eq } from '../engine/ecs/world.js';
 import { Rectangle } from '../engine/geom/rectangle.js';
 import { WindowBorder, place_cursor_on_rect } from './window_border.js';
 
+// GNOME OS's lock screen (org.openooda.screensaver) is an ordinary NORMAL window
+// that lives in the user session and is not signalled by a session-mode change.
+// Tiling it squeezes the user's own windows into a corner and raising it can trip
+// Mutter's stack_position assertion, so the lock screen is excluded entirely.
+const SCREEN_LOCK_PATTERN = /screensaver|screen[-_ ]?shield/i;
+
+export function is_screen_lock_window(meta) {
+    const app_id = meta.get_gtk_application_id?.() ?? '';
+    if (SCREEN_LOCK_PATTERN.test(app_id)) return true;
+
+    const wm_class = meta.get_wm_class?.() ?? '';
+    if (SCREEN_LOCK_PATTERN.test(wm_class)) return true;
+
+    return false;
+}
+
 export class ShellWindow {
     constructor(entity, window, _window_type, ext) {
         this.entity = entity; this.meta = window; this.ext = ext;
@@ -81,6 +97,7 @@ export class ShellWindow {
     is_tilable(ext) {
         if (ext.contains_tag(this.entity, 1) || this.meta.is_on_all_workspaces?.()) return false;
         if (this.meta.get_window_type() !== Meta.WindowType.NORMAL) return false;
+        if (is_screen_lock_window(this.meta)) return false;
         if (this.meta.is_override_redirect() || this.meta.get_transient_for() !== null) return false;
         if (this.meta.is_skip_taskbar() && !ext.settings.show_skip_taskbar()) return false;
 

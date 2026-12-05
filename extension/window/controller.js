@@ -16,7 +16,7 @@ import { Config, clear_regex_cache } from '../ui/settings/float_rules.js';
 import * as log from '../ui/settings/log.js';
 import { Indicator } from '../ui/panel_indicator.js';
 import { ExceptionDialog } from '../ui/exception_dialog.js';
-import { ShellWindow } from './shell_window.js';
+import { ShellWindow, is_screen_lock_window } from './shell_window.js';
 import { Keybindings } from './keybindings.js';
 import { move_window_to_monitor, move_window_to_workspace } from './overview_tray.js';
 import {
@@ -82,6 +82,8 @@ export class Ext extends Ecs.World {
     on_window_create(window) {
         const actor = window.get_compositor_private();
         if (!actor) return null;
+        // The screen lock is a normal window in the user session; never track it.
+        if (is_screen_lock_window(window)) return null;
         let sw = this.get_window(window);
         if (sw) return sw;
         const entity = this.create_entity(), seq = window.get_stable_sequence();
