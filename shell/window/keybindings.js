@@ -11,18 +11,30 @@ import * as log from '../../core/engine/ecs/events.js';
 import { set_edge_tiling } from '../../shell/window/controller_display.js';
 
 const WM_SCHEMA = 'org.gnome.desktop.wm.keybindings';
-// Mutter keeps exactly one binding per (keycode, modifier) and the winner is
-// decided by hash-table order, so a stock accelerator that shares one with a
-// kelp binding can win or lose at random - and it can change on any rebuild.
-// These are the stock accelerators kelp claims for itself.
+// Mutter keeps exactly one binding per (keycode, modifier) and re-indexes the
+// whole table from the preferences whenever a keybinding setting changes, so
+// two bindings that share a chord fight over one slot and the winner is the
+// one the hash table hands over last - it can change on any rebuild. These are
+// the stock accelerators that share a chord with kelp: GNOME 51 added
+// toggle-tiled-left and toggle-tiled-right on plain <Super>Left/Right.
 const CLAIMED = Object.freeze({
-    'maximize': ['<Super>Up'],
-    'unmaximize': ['<Super>Down'],
-    'minimize': ['<Super>h'],
-    'move-to-monitor-left': ['<Super><Shift>Left'],
-    'move-to-monitor-right': ['<Super><Shift>Right'],
-    'move-to-monitor-up': ['<Super><Shift>Up'],
-    'move-to-monitor-down': ['<Super><Shift>Down'],
+    'org.gnome.desktop.wm.keybindings': {
+        'maximize': ['<Super>Up'], 'unmaximize': ['<Super>Down'], 'minimize': ['<Super>h'],
+        'move-to-monitor-left': ['<Super><Shift>Left'], 'move-to-monitor-right': ['<Super><Shift>Right'],
+        'move-to-monitor-up': ['<Super><Shift>Up'], 'move-to-monitor-down': ['<Super><Shift>Down'],
+        'switch-to-workspace-left': ['<Super><Control>Left', '<Super><Control>Up',
+            '<Super><Control>h', '<Super><Control>k'],
+        'switch-to-workspace-right': ['<Super><Control>Right', '<Super><Control>Down',
+            '<Super><Control>l', '<Super><Control>j'],
+        'move-to-workspace-left': ['<Super><Shift><Control>Left', '<Super><Shift><Control>Up',
+            '<Super><Shift><Control>h', '<Super><Shift><Control>k', '<Super><Shift>Page_Up'],
+        'move-to-workspace-right': ['<Super><Shift><Control>Right', '<Super><Shift><Control>Down',
+            '<Super><Shift><Control>l', '<Super><Shift><Control>j', '<Super><Shift>Page_Down'],
+    },
+    'org.gnome.mutter.keybindings': {
+        'toggle-tiled-left': ['<Super>Left'], 'toggle-tiled-right': ['<Super>Right'],
+    },
+    'org.gnome.shell.keybindings': { 'toggle-quick-settings': ['<Super>s'] },
 });
 const SNAPSHOT_KEY = 'wm-overrides';
 
@@ -30,51 +42,90 @@ function same_accels(a, b) {
     return a.length === b.length && a.every((v, i) => v === b[i]);
 }
 
+// The snapshot used to be a flat map of the org.gnome.desktop.wm.keybindings
+// keys; it is nested by schema now.
+function normalize_snapshot(raw) {
+    const out = {};
+    for (const [key, value] of Object.entries(raw ?? {})) {
+        if (Array.isArray(value)) {
+            out[WM_SCHEMA] ??= {};
+            out[WM_SCHEMA][key] = value;
+        } else if (value && typeof value === 'object') {
+            out[key] = value;
+        }
+    }
+    return out;
+}
+
 // The stock accelerators are Mutter builtins: they cannot be removed through
 // Main.wm.removeKeybinding and there is no priority to outrank them with. The
-// only way to take an accelerator away from Mutter is to clear it in the
-// GSettings key, and to write the original back when kelp is disabled.
+// only way to take one away from Mutter is to clear it in the GSettings key.
 export class WmOverrides {
-    constructor(settings) { this.settings = settings; this.originals = null; this.wm = null; }
+    constructor(settings) {
+        this.settings = settings;
+        this.schemas = new Map();
+        this.originals = null;
+    }
 
-    _settings() {
-        if (!this.wm) this.wm = new Gio.Settings({ schema_id: WM_SCHEMA });
-        return this.wm;
+    _schema(id) {
+        if (!this.schemas.has(id)) {
+            try {
+                this.schemas.set(id, new Gio.Settings({ schema_id: id }));
+            } catch (err) {
+                log.warn(`[kelp] the stock schema ${id} is not there: ${err}`);
+            }
+        }
+        return this.schemas.get(id);
     }
 
     _snapshot() {
-        try { return JSON.parse(this.settings.get_string(SNAPSHOT_KEY) || '{}'); }
-        catch (err) { log.warn(`[kelp] the wm override snapshot is unreadable: ${err}`); return {}; }
+        try {
+            return normalize_snapshot(JSON.parse(this.settings.get_string(SNAPSHOT_KEY) || '{}'));
+        } catch (err) {
+            log.warn(`[kelp] the accelerator snapshot is unreadable: ${err}`);
+            return {};
+        }
     }
 
-    _write_snapshot(value) { this.settings.set_string(SNAPSHOT_KEY, JSON.stringify(value)); }
+    _write_snapshot(value) {
+        this.settings.set_string(SNAPSHOT_KEY, JSON.stringify(value));
+    }
 
     apply() {
-        const wm = this._settings(), snapshot = this._snapshot(), originals = {};
-        for (const [key, claimed] of Object.entries(CLAIMED)) {
-            const live = wm.get_strv(key), prior = snapshot[key];
-            const priorOverride = prior ? prior.filter((accel) => !claimed.includes(accel)) : null;
-            // A snapshot left by a session that died keeps the original alive; if
-            // the live value is no longer our override, the user changed it.
-            originals[key] = priorOverride && same_accels(live, priorOverride) ? prior : live;
+        const snapshot = this._snapshot(), originals = {}, pending = [];
+        for (const [id, keys] of Object.entries(CLAIMED)) {
+            const settings = this._schema(id);
+            if (!settings) continue;
+            for (const [key, claimed] of Object.entries(keys)) {
+                const live = settings.get_strv(key);
+                const next = live.filter((accel) => !claimed.includes(accel));
+                if (same_accels(live, next)) continue;
+                const prior = snapshot[id]?.[key];
+                const override = prior ? prior.filter((accel) => !claimed.includes(accel)) : null;
+                // A snapshot left by a session that died keeps the original
+                // alive; a live value that is no longer our override is the user's.
+                originals[id] ??= {};
+                originals[id][key] = override && same_accels(live, override) ? prior : live;
+                pending.push({ settings, key, next });
+            }
         }
-        // The snapshot goes down before the first accelerator is touched: if the
-        // session dies half way through, the next enable still knows what the
-        // stock accelerators used to be and can put them back.
+        // The snapshot goes down before the first accelerator is touched: if
+        // the session dies half way through, the next enable still knows what
+        // the stock accelerators used to be and can put them back.
         this._write_snapshot(originals);
-        for (const [key, claimed] of Object.entries(CLAIMED)) {
-            const next = originals[key].filter((accel) => !claimed.includes(accel));
-            // Writing the same value rebuilds Mutter's whole binding table.
-            if (!same_accels(wm.get_strv(key), next)) wm.set_strv(key, next);
-        }
+        for (const { settings, key, next } of pending) settings.set_strv(key, next);
         this.originals = originals;
-        log.debug(`[kelp] the stock accelerators ${Object.keys(originals).join(',')} are suppressed`);
+        log.debug(`[kelp] the stock accelerators of ${Object.keys(originals).join(',')} are suppressed`);
     }
 
     restore() {
-        if (!this.originals) return;
-        const wm = this._settings();
-        for (const [key, value] of Object.entries(this.originals)) wm.set_strv(key, value);
+        const originals = this.originals ?? this._snapshot();
+        if (Object.keys(originals).length === 0) return;
+        for (const [id, values] of Object.entries(originals)) {
+            const settings = this._schema(id);
+            if (!settings) continue;
+            for (const [key, value] of Object.entries(values)) settings.set_strv(key, value);
+        }
         this._write_snapshot({});
         this.originals = null;
         log.debug('[kelp] the stock accelerators are restored');
@@ -86,28 +137,20 @@ export class Keybindings {
         this.ext = ext;
         this.active_bindings = new Set();
         this.wm = new WmOverrides(ext.settings.ext);
-        this.global = {
-            'tile-enter': () => ext.tiler.enter(ext),
-        };
+        this.global = { 'tile-enter': () => ext.tiler.enter(ext) };
         this.window_focus = {
-            'focus-left': () => ext.focus_left(),
-            'focus-down': () => ext.focus_down(),
-            'focus-up': () => ext.focus_up(),
-            'focus-right': () => ext.focus_right(),
+            'focus-left': () => ext.focus_left(), 'focus-down': () => ext.focus_down(),
+            'focus-up': () => ext.focus_up(), 'focus-right': () => ext.focus_right(),
             'tile-orientation': () => {
                 const win = ext.focus_window();
                 if (win && ext.auto_tiler) {
-                    ext.auto_tiler.toggle_orientation(ext, win);
-                    ext.register_fn(() => win.activate(ext, true));
+                    ext.auto_tiler.toggle_orientation(ext, win); ext.register_fn(() => win.activate(ext, true));
                 }
             },
-            'toggle-floating': () => ext.toggle_floating(),
-            'toggle-tiling': () => ext.toggle_tiling(),
+            'toggle-floating': () => ext.toggle_floating(), 'toggle-tiling': () => ext.toggle_tiling(),
             'toggle-stacking-global': () => ext.auto_tiler?.toggle_stacking(ext),
-            'tile-move-left-global': () => ext.move_global(0),
-            'tile-move-up-global': () => ext.move_global(1),
-            'tile-move-right-global': () => ext.move_global(2),
-            'tile-move-down-global': () => ext.move_global(3),
+            'tile-move-left-global': () => ext.move_global(0), 'tile-move-up-global': () => ext.move_global(1),
+            'tile-move-right-global': () => ext.move_global(2), 'tile-move-down-global': () => ext.move_global(3),
             'kelp-monitor-left': () => ext.move_monitor(Meta.DisplayDirection.LEFT),
             'kelp-monitor-right': () => ext.move_monitor(Meta.DisplayDirection.RIGHT),
             'kelp-monitor-up': () => ext.move_monitor(Meta.DisplayDirection.UP),
