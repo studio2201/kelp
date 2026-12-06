@@ -21,7 +21,7 @@ Kelp (`kelp@studio2201.github.io`) is built on five uncompromising engineering p
 
 - **File Line Bounds**: Every `.js` source file in the repository (`core/`, `shell/`, `tests/`) **must** be between **16 and 256 lines** (`16..=256`), every line **must** be at most **128 characters** (`<= 128`), and the repository **must** hold at most **32 `.js` pages** in total.
 - **Directory Density**: Every directory in the repository (`root`, `core/`, `shell/`, `tests/`, and all subdirectories) **must** contain **at most 8 visible entries** (`<= 8`).
-- **Banned Generic Names**: Generic grab-bag names (`util`, `utils`, `lib`, `helper`, `helpers`, `common`, `misc`, `shared`, `base`, `core`, `types`, `mod`) are strictly forbidden.
+- **Banned Generic Names**: Generic grab-bag names (`util`, `utils`, `lib`, `helper`, `helpers`, `common`, `misc`, `shared`, `base`, `core`, `types`, `mod`) are strictly forbidden, the single exception being the repository-root `core/` domain tree that the openOODA anatomy mandates.
 - **2-Line SPDX + Concise Module Header**:
    - Line 1 of every `.js` file must be `// SPDX-License-Identifier: GPL-3.0-or-later`.
    - Line 2 of every `.js` file must be a concise single-line module description (`// <Concise module description>`).
