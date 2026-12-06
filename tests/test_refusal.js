@@ -1,24 +1,149 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Refusal tests for the active hint: it must not leak across workspaces and must follow the focus.
+// Architectural lint and refusal assertions: the shape ladder must hold.
 
 import GLib from 'gi://GLib';
 import Gio from 'gi://Gio';
+import { SUITE_COLOR_TARGETS, sync_color_across_suite } from '../shell/ui/settings/color.js';
 import {
     HINT_DIALOG, HINT_NONE, HINT_WINDOW, hint_frame_rect, hint_target,
     on_active_workspace, window_hint_visible,
-} from '../extension/engine/geom/workspace.js';
-
+} from '../core/engine/geom/workspace.js';
 const DECODER = new TextDecoder('utf-8');
 const REPO_ROOT = Gio.File.new_for_uri(import.meta.url).get_parent().get_parent().get_path();
-const EXT_ROOT = GLib.build_filenamev([REPO_ROOT, 'extension']);
-
-function assert(cond, msg) { if (!cond) throw new Error(`Refusal test failed: ${msg}`); }
-
+const BANNED_STEMS = new Set(['util',
+    'utils', 'lib', 'helper', 'helpers', 'common', 'misc', 'shared', 'base', 'core', 'types', 'mod']);
+const CODE_ROOTS = ['core', 'shell'].map((name) => GLib.build_filenamev([REPO_ROOT, name]));
+const is_code = (file) => CODE_ROOTS.some((root) => file.startsWith(root + '/'));
+function assert(cond, msg) { if (!cond) throw new Error(`Verification failed: ${msg}`); }
 function read_text(path) {
     const [ok, bytes] = GLib.file_get_contents(path);
-    assert(ok, `failed to read ${path}`);
-    return DECODER.decode(bytes);
+    assert(ok, `failed to read ${path}`); return DECODER.decode(bytes);
 }
+
+function walk_repo(dir_path, js_files, dirs) {
+    dirs.push(dir_path);
+    const enumerator = Gio.File.new_for_path(dir_path).enumerate_children('standard::name,standard::type',
+        Gio.FileQueryInfoFlags.NONE, null);
+    for (let info; (info = enumerator.next_file(null)) !== null;) {
+        const name = info.get_name(), full = GLib.build_filenamev([dir_path, name]);
+        if (name.startsWith('.') || name === 'dist' || name === 'target') continue;
+        if (info.get_file_type() === Gio.FileType.DIRECTORY) walk_repo(full, js_files, dirs);
+        else if (name.endsWith('.js')) js_files.push(full);
+    }
+    enumerator.close(null);
+}
+
+function verify_page_rules_and_lint(js_files, dirs) {
+    assert(js_files.length >= 36, `expected >= 36 .js files, found ${js_files.length}`);
+    const legacy = ['imports.gi', 'imports.ui', 'imports.misc', 'ExtensionUtils', 'Meta.LaterType', 'Clutter.Container'];
+    for (const file of js_files) {
+        const content = read_text(file);
+        const lines = content.endsWith('\n') ? content.slice(0, -1).split('\n') : content.split('\n');
+        assert(lines.length >= 16 && lines.length <= 256, `Page Rule violation: ${file} has ${lines.length} lines (16..=256)`);
+        assert(lines[0] === '// SPDX-License-Identifier: GPL-3.0-or-later', `Missing SPDX header in ${file}`);
+        assert(lines[1].startsWith('// ') && lines[1].length >= 12, `Missing concise module description on line 2 of ${file}`);
+        if (is_code(file)) for (const sym of legacy) assert(!content.includes(sym),
+            `Forbidden legacy symbol '${sym}' in ${file}`);
+        for (let idx = 0; idx < lines.length; idx += 1) {
+            const raw = lines[idx], ln = idx + 1, code = raw.split('//')[0];
+            assert(raw.length <= 200, `Line ${ln} of ${file} exceeds 200 chars (${raw.length})`);
+            if (!is_code(file)) continue;
+            assert(!code.trimStart().startsWith('var ') &&
+                !code.includes(' var ') && !code.includes('(var '), `Forbidden var in ${file}:${ln}`);
+            for (let i = 0; i < code.length - 1; i += 1) {
+                const prev = i > 0 ? code[i - 1] : '';
+                const prev_eq = prev === '=' || prev === '!' || prev === '<' || prev === '>';
+                const next_eq = i + 2 < code.length && code[i + 2] === '=';
+                assert(!(code[i] === '=' && code[i + 1] === '=' && !prev_eq && !next_eq), `Loose == in ${file}:${ln}`);
+                assert(!(code[i] === '!' && code[i + 1] === '=' && !next_eq), `Loose != in ${file}:${ln}`);
+            }
+        }
+    }
+    for (const dir_path of dirs) {
+        const enumerator = Gio.File.new_for_path(dir_path).enumerate_children('standard::name',
+            Gio.FileQueryInfoFlags.NONE, null);
+        const visible = [];
+        for (let info; (info = enumerator.next_file(null)) !== null;) {
+            const name = info.get_name();
+            if (!name.startsWith('.') && name !== 'dist' && name !== 'target') visible.push(name);
+        }
+        enumerator.close(null);
+        assert(visible.length <= 8,
+            `Directory density violation: ${dir_path} has ${visible.length} visible entries (max 8): ${visible.join(', ')}`);
+        for (const name of visible) {
+            if (dir_path === REPO_ROOT && name === 'core') continue;
+            const stem = (name.includes('.') ? name.slice(0, name.lastIndexOf('.')) : name).toLowerCase();
+            assert(!BANNED_STEMS.has(stem), `Banned generic name '${name}' in ${dir_path}`);
+        }
+    }
+}
+
+function verify_process_boundaries_and_invariants() {
+    const shared = new Set(['shell/prefs.js',
+        'core/engine/geom/focus.js', 'core/engine/geom/movement.js', 'core/engine/geom/rectangle.js',
+        'core/engine/octopus/forest.js', 'core/engine/otter/otter_tiler.js', 'core/engine/seahorse/seahorse_tiler.js',
+        'shell/ui/settings/gsettings.js',
+            'shell/ui/settings/color.js', 'core/ui/settings/log.js', 'shell/ui/settings/prefs_pages.js']);
+    const queue = Array.from(shared),
+        compositor_only = ['gi://Meta', 'gi://Clutter', 'gi://St', 'gi://Shell', 'resource:///org/gnome/shell/'];
+    while (queue.length > 0) {
+        const rel = queue.pop(), full = GLib.build_filenamev([REPO_ROOT, rel]), dir = Gio.File.new_for_path(full).get_parent();
+        for (const raw of read_text(full).split('\n')) {
+            const trimmed = raw.trimStart();
+            if (trimmed.startsWith('//')) continue;
+            for (const sym of compositor_only) assert(!trimmed.includes(sym),
+                `Process-boundary violation: ${rel} imports '${sym}'`);
+            const m = trimmed.match(/from\s+['"](\.[^'"]+)['"]/),
+                target = m ? dir.resolve_relative_path(m[1]).get_path() : null;
+            if (target?.startsWith(`${REPO_ROOT}/`)) {
+                const target_rel = target.slice(REPO_ROOT.length + 1);
+                if (!shared.has(target_rel)) { shared.add(target_rel); queue.push(target_rel); }
+            }
+        }
+    }
+    const check_files = [
+        'shell/extension.js', 'shell/prefs.js', 'shell/ui/settings/prefs_pages.js', 'shell/ui/stack_widgets.js',
+        'shell/window/controller_display.js', 'shell/ui/exception_dialog.js', 'metadata.json',
+        'shell/schemas/org.gnome.shell.extensions.kelp.gschema.xml', 'shell/ui/panel_indicator.js',
+    ];
+    const combined = check_files.map((rel) => read_text(GLib.build_filenamev([REPO_ROOT, rel]))).join('\n');
+    const reqs = [
+        'export default class KelpExtension extends Extension', 'this.unload_theme()', 'this.ext.destroy()',
+        'this.exception_dialog.close()', 'fillPreferencesWindow(window)', 'Adw.PreferencesPage', 'close-request',
+        'Settings & About…', 'openPreferences', 'Star on GitHub', 'GNOME Extensions Page (extensions.gnome.org)',
+        'https://extensions.gnome.org/extension/11479/kelp/', 'Default Tiling Mode &amp; Behavior',
+        'Support &amp; Community', 'Tuition, Not Coffee — Help send my daughter to college',
+        'https://ubermetroid.github.io/tuition-not-coffee', 'c.hint_signal', 'disconnect(c.hint_signal)',
+        'notify::demands-attention', 'restore_edge_tiling', 'destroyOnClose: true', '"51"',
+        'name="tiling-mode"', 'name="enable-shortcuts"', 'name="active-hint-size"', 'name="tile-move-left-global"',
+        'name="kelp-monitor-left"', 'name="kelp-workspace-up"', "'rgb(255,0,0)'", 'Octopus (2D Grid)',
+        'Seahorse (Scrolling Strip)', 'Otter (Floating)', 'Keyboard Shortcuts', 'Focus Follows Mouse',
+        'Retile Workspace', 'Smart Gaps', "addToStatusArea('kelp'", 'this._clickGesture.set_enabled(false)',
+        'button-press-event', 'scroll-event', 'touch-event', 'icons/kelp-octopus-symbolic.svg',
+        'icons/kelp-seahorse-symbolic.svg', 'icons/kelp-otter-symbolic.svg', 'Octopus (2D BSP)',
+        'Seahorse (Scrolling Columns)', 'Otter (Floating & Snap)', 'Tiling Mode &amp; Window Control',
+        'Toggle Maximize / Close Focused Window', 'v2.5.0', 'match_preset(', 'Three instant layout modes:',
+        '"name": "Studio 2201: Kelp (Auto-Tiler)"', 'Sync Color Across Suite', 'sync_color_across_suite',
+        'Select your default layout mode and tiling behavior', 'Customize the focus border ring and 1-click color presets',
+    ];
+    for (const req of reqs) assert(combined.includes(req), `Missing invariant: ${req}`);
+    assert(!combined.includes('Rust installer') &&
+        !combined.includes('cargo install'), 'Extension must not mention Rust installer');
+    assert(!combined.toLowerCase().includes('kelp-forest') &&
+        !combined.toLowerCase().includes('kelp forest'), 'No kelp-forest theme claim');
+}
+
+const js_files = [], dirs = [];
+walk_repo(REPO_ROOT, js_files, dirs);
+verify_page_rules_and_lint(js_files, dirs);
+verify_process_boundaries_and_invariants();
+print(`OK: verified ${js_files.length} JS pages across ${dirs.length} directories against the shape ladder.`);
+
+
+
+
+
+
 
 function fake_window(ws, monitor = 0, minimized = false) {
     return {
@@ -68,16 +193,16 @@ function verify_frame_rect() {
 }
 
 function verify_source_guards() {
-    const border = read_text(GLib.build_filenamev([EXT_ROOT, 'window', 'window_border.js']));
+    const border = read_text(GLib.build_filenamev([REPO_ROOT, 'window', 'window_border.js']));
     assert(border.includes('window_hint_visible(this.win, ext)'), 'the border consults the workspace guard');
     assert(border.includes('dialog_has_focus()'), 'the border yields to a focused dialog');
     assert(border.includes('addTopChrome'), 'the dialog hint is painted above the modal dialog group');
 
-    const signals = read_text(GLib.build_filenamev([EXT_ROOT, 'window', 'controller_signals.js']));
+    const signals = read_text(GLib.build_filenamev([REPO_ROOT, 'window', 'controller_signals.js']));
     assert(signals.includes('ext.prev_focused[1] = null'), 'a workspace switch forgets the stale focus');
     assert(signals.includes('on_active_workspace'), 'a workspace switch checks the active workspace');
 
-    const shell = read_text(GLib.build_filenamev([EXT_ROOT, 'window', 'shell_window.js']));
+    const shell = read_text(GLib.build_filenamev([REPO_ROOT, 'window', 'shell_window.js']));
     assert(shell.includes('if (this.awaiting_first_restack) return;'), 'activate waits for the first restack');
 }
 

@@ -12,7 +12,7 @@
 
 **Kelp** (`kelp@studio2201.github.io`) provides **three layout modes** — **Octopus (2D Grid)**, **Seahorse (Scrolling Strip)**, and **Otter (Floating)** — each with its own top-bar indicator icon (`kelp-octopus-symbolic.svg`, `kelp-seahorse-symbolic.svg`, `kelp-otter-symbolic.svg`), plus window stacking, active focus borders, and a 4-tab Libadwaita Settings & About dialog for **GNOME 51 on Wayland**.
 
-Built from System76's Pop Shell — stripped of legacy X11 and launcher bloat, and updated for modern GNOME (GNOME 51, including Fedora 46+, Arch, and Debian). Official project artwork is archived in [`brand/`](brand/) (`icon-512.png`, `icon-256.png`, `icon-160.png`, `favicon-64.png`).
+Built from System76's Pop Shell — stripped of legacy X11 and launcher bloat, and updated for modern GNOME (GNOME 51, including Fedora 46+, Arch, and Debian). Official project artwork is archived in [`brand/`](shell/brand/) (`icon-512.png`, `icon-256.png`, `icon-160.png`, `favicon-64.png`).
 
 > 🌐 [**Project Website (`studio2201.github.io/kelp`)**](https://studio2201.github.io/kelp/) · 🧩 [**Get Kelp on GNOME Extensions**](https://extensions.gnome.org/extension/11479/kelp/) · ⭐ [**Star studio2201/kelp on GitHub**](https://github.com/studio2201/kelp)
 

@@ -6,7 +6,7 @@ import GObject from 'gi://GObject';
 import St from 'gi://St';
 import * as ModalDialog from 'resource:///org/gnome/shell/ui/modalDialog.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
-import { DEFAULT_RULES } from './settings/float_rules.js';
+import { DEFAULT_RULES } from '../../core/ui/settings/float_rules.js';
 
 export const SelectWindowDialog = GObject.registerClass(
     class SelectWindowDialog extends ModalDialog.ModalDialog {

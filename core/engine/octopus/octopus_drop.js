@@ -3,7 +3,7 @@
 
 import * as Ecs from '../ecs/world.js';
 import * as geom from '../geom/rectangle.js';
-import { Direction } from '../modal/modal_tiler.js';
+import { Direction } from '../../../shell/engine/modal/modal_tiler.js';
 import * as node from './node.js';
 
 export function cursor_placement(ext, area, cursor) {

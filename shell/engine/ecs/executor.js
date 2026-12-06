@@ -2,7 +2,7 @@
 // GLib main-loop event scheduler (GLibExecutor / WakeupExecutor) for batched layout events.
 
 import GLib from 'gi://GLib';
-import * as log from '../../ui/settings/log.js';
+import * as log from '../../../core/ui/settings/log.js';
 
 export const MAX_EVENTS_PER_TICK = 256;
 

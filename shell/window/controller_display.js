@@ -3,11 +3,11 @@
 
 import Gio from 'gi://Gio';
 import St from 'gi://St';
-import { ExtEvent } from '../engine/ecs/events.js';
-import { Rectangle } from '../engine/geom/rectangle.js';
-import { cascade_otter_windows, snap_otter_window } from '../engine/otter/otter_tiler.js';
+import { ExtEvent } from '../../core/engine/ecs/events.js';
+import { Rectangle } from '../../core/engine/geom/rectangle.js';
+import { cascade_otter_windows, snap_otter_window } from '../../core/engine/otter/otter_tiler.js';
 import { parse_rgba } from '../ui/settings/color.js';
-import * as log from '../ui/settings/log.js';
+import * as log from '../../core/ui/settings/log.js';
 
 export { cascade_otter_windows, snap_otter_window };
 

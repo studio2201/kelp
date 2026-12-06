@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Tiling mode switching and the window ordering it relies on.
 
-import { TILING_MODES } from '../ui/settings/gsettings.js';
+import { TILING_MODES } from '../../shell/ui/settings/gsettings.js';
 import { cascade_otter_windows, is_on_active_workspace } from '../engine/otter/otter_tiler.js';
-import { set_edge_tiling } from './controller_display.js';
+import { set_edge_tiling } from '../../shell/window/controller_display.js';
 
 export function ordered_tilable_windows(ext, target = null, focused = ext.focus_window()) {
     const order = [];

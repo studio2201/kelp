@@ -2,13 +2,13 @@
 // Directional stack detachment, tree movement, keyboard resize, and modal commit actions.
 
 import Meta from 'gi://Meta';
-import * as Ecs from '../ecs/world.js';
-import * as Rect from '../geom/rectangle.js';
-import * as geom from '../geom/rectangle.js';
-import { GrabOp } from '../geom/movement.js';
-import * as Log from '../../ui/settings/log.js';
+import * as Ecs from '../../../core/engine/ecs/world.js';
+import * as Rect from '../../../core/engine/geom/rectangle.js';
+import * as geom from '../../../core/engine/geom/rectangle.js';
+import { GrabOp } from '../../../core/engine/geom/movement.js';
+import * as Log from '../../../core/ui/settings/log.js';
 import { ShellWindow } from '../../window/shell_window.js';
-import * as Node from '../octopus/node.js';
+import * as Node from '../../../core/engine/octopus/node.js';
 import { Direction } from './modal_tiler.js';
 
 export function unstack_from_fork(ext, stack, focused, fork, left, right, is_left) {

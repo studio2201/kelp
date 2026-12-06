@@ -42,17 +42,17 @@ Kelp (`kelp@studio2201.github.io`) is built on four uncompromising engineering p
 
 ### GNOME Shell Extension (`extension/` — 36 JS pages across 3 domain trees)
 - **Root Entrypoints**:
-  - [`extension/extension.js`](extension/extension.js): `KelpExtension extends Extension` EGO lifecycle entrypoint.
-  - [`extension/prefs.js`](extension/prefs.js): `KelpPreferences extends ExtensionPreferences` GTK4 preferences UI.
+  - [`extension/extension.js`](shell/extension.js): `KelpExtension extends Extension` EGO lifecycle entrypoint.
+  - [`extension/prefs.js`](shell/prefs.js): `KelpPreferences extends ExtensionPreferences` GTK4 preferences UI.
 - **Engine (`extension/engine/` — 6 domain subdirectories)**:
-  - `ecs/`: [`arena.js`](extension/engine/ecs/arena.js), [`world.js`](extension/engine/ecs/world.js), [`executor.js`](extension/engine/ecs/executor.js), [`events.js`](extension/engine/ecs/events.js)
-  - `geom/`: [`rectangle.js`](extension/engine/geom/rectangle.js), [`movement.js`](extension/engine/geom/movement.js), [`focus.js`](extension/engine/geom/focus.js)
-  - `octopus/`: [`octopus_tiler.js`](extension/engine/octopus/octopus_tiler.js), [`octopus_drop.js`](extension/engine/octopus/octopus_drop.js), [`forest.js`](extension/engine/octopus/forest.js), [`forest_resize.js`](extension/engine/octopus/forest_resize.js), [`fork.js`](extension/engine/octopus/fork.js), [`node.js`](extension/engine/octopus/node.js)
-  - `seahorse/`: [`seahorse_tiler.js`](extension/engine/seahorse/seahorse_tiler.js)
-  - `otter/`: [`otter_tiler.js`](extension/engine/otter/otter_tiler.js)
-  - `modal/`: [`modal_tiler.js`](extension/engine/modal/modal_tiler.js), [`modal_actions.js`](extension/engine/modal/modal_actions.js)
+  - `ecs/`: [`arena.js`](core/engine/ecs/arena.js), [`world.js`](core/engine/ecs/world.js), [`executor.js`](shell/engine/ecs/executor.js), [`events.js`](core/engine/ecs/events.js)
+  - `geom/`: [`rectangle.js`](core/engine/geom/rectangle.js), [`movement.js`](core/engine/geom/movement.js), [`focus.js`](core/engine/geom/focus.js)
+  - `octopus/`: [`octopus_tiler.js`](core/engine/octopus/octopus_tiler.js), [`octopus_drop.js`](core/engine/octopus/octopus_drop.js), [`forest.js`](core/engine/octopus/forest.js), [`forest_resize.js`](core/engine/octopus/forest_resize.js), [`fork.js`](core/engine/octopus/fork.js), [`node.js`](core/engine/octopus/node.js)
+  - `seahorse/`: [`seahorse_tiler.js`](core/engine/seahorse/seahorse_tiler.js)
+  - `otter/`: [`otter_tiler.js`](core/engine/otter/otter_tiler.js)
+  - `modal/`: [`modal_tiler.js`](shell/engine/modal/modal_tiler.js), [`modal_actions.js`](shell/engine/modal/modal_actions.js)
 - **Window Management (`extension/window/`)**:
-  - [`controller.js`](extension/window/controller.js), [`controller_signals.js`](extension/window/controller_signals.js), [`controller_display.js`](extension/window/controller_display.js), [`controller_workspace.js`](extension/window/controller_workspace.js), [`shell_window.js`](extension/window/shell_window.js), [`window_border.js`](extension/window/window_border.js), [`keybindings.js`](extension/window/keybindings.js), [`overview_tray.js`](extension/window/overview_tray.js)
+  - [`controller.js`](shell/window/controller.js), [`controller_signals.js`](shell/window/controller_signals.js), [`controller_display.js`](shell/window/controller_display.js), [`controller_workspace.js`](shell/window/controller_workspace.js), [`shell_window.js`](shell/window/shell_window.js), [`window_border.js`](shell/window/window_border.js), [`keybindings.js`](shell/window/keybindings.js), [`overview_tray.js`](extension/window/overview_tray.js)
 - **UI & Settings (`extension/ui/`)**:
-  - [`stack.js`](extension/ui/stack.js), [`stack_widgets.js`](extension/ui/stack_widgets.js), [`panel_indicator.js`](extension/ui/panel_indicator.js), [`exception_dialog.js`](extension/ui/exception_dialog.js), `dark.css`, `light.css`, `highcontrast.css`
-  - `settings/`: [`log.js`](extension/ui/settings/log.js), [`color.js`](extension/ui/settings/color.js), [`gsettings.js`](extension/ui/settings/gsettings.js), [`float_rules.js`](extension/ui/settings/float_rules.js), [`prefs_pages.js`](extension/ui/settings/prefs_pages.js)
+  - [`stack.js`](shell/ui/stack.js), [`stack_widgets.js`](shell/ui/stack_widgets.js), [`panel_indicator.js`](shell/ui/panel_indicator.js), [`exception_dialog.js`](shell/ui/exception_dialog.js), `dark.css`, `light.css`, `highcontrast.css`
+  - `settings/`: [`log.js`](core/ui/settings/log.js), [`color.js`](shell/ui/settings/color.js), [`gsettings.js`](shell/ui/settings/gsettings.js), [`float_rules.js`](core/ui/settings/float_rules.js), [`prefs_pages.js`](shell/ui/settings/prefs_pages.js)
