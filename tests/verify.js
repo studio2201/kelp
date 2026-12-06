@@ -112,7 +112,7 @@ function verify_process_boundaries_and_invariants() {
         'https://extensions.gnome.org/extension/11479/kelp/', 'Default Tiling Mode &amp; Behavior',
         'Support &amp; Community', 'Tuition, Not Coffee — Help send my daughter to college',
         'https://ubermetroid.github.io/tuition-not-coffee', 'c.hint_signal', 'disconnect(c.hint_signal)',
-        'notify::demands-attention', 'restore_edge_tiling', 'destroyOnClose: true', '"45"', '"50"',
+        'notify::demands-attention', 'restore_edge_tiling', 'destroyOnClose: true', '"51"',
         'name="tiling-mode"', 'name="enable-shortcuts"', 'name="active-hint-size"', 'name="tile-move-left-global"',
         'name="kelp-monitor-left"', 'name="kelp-workspace-up"', "'rgb(255,0,0)'", 'Octopus (2D Grid)',
         'Seahorse (Scrolling Strip)', 'Otter (Floating)', 'Keyboard Shortcuts', 'Focus Follows Mouse',
@@ -120,7 +120,7 @@ function verify_process_boundaries_and_invariants() {
         'button-press-event', 'scroll-event', 'touch-event', 'icons/kelp-octopus-symbolic.svg',
         'icons/kelp-seahorse-symbolic.svg', 'icons/kelp-otter-symbolic.svg', 'Octopus (2D BSP)',
         'Seahorse (Scrolling Columns)', 'Otter (Floating & Snap)', 'Tiling Mode &amp; Window Control',
-        'Toggle Maximize / Close Focused Window', 'v2.3.1', 'match_preset(', 'Three instant layout modes:',
+        'Toggle Maximize / Close Focused Window', 'v2.5.0', 'match_preset(', 'Three instant layout modes:',
         '"name": "Studio 2201: Kelp (Auto-Tiler)"', 'Sync Color Across Suite', 'sync_color_across_suite',
         'Select your default layout mode and tiling behavior', 'Customize the focus border ring and 1-click color presets',
     ];
