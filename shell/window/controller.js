@@ -10,7 +10,7 @@ import { ModalTiler } from '../engine/modal/modal_tiler.js';
 import { Forest } from '../../core/engine/octopus/forest.js';
 import { OctopusTiler } from '../../core/engine/octopus/octopus_tiler.js';
 import { cascade_otter_windows, is_on_active_workspace, snap_otter_window } from '../../core/engine/tilers.js';
-import { SeahorseTiler } from '../../core/engine/seahorse/seahorse_tiler.js';
+import { SeahorseTiler, move_in_strip } from '../../core/engine/seahorse/seahorse_tiler.js';
 import { ExtensionSettings, TILING_MODES } from '../ui/settings/gsettings.js';
 import { Config, clear_regex_cache } from '../../core/ui/settings/float_rules.js';
 import * as log from '../../core/engine/ecs/events.js';
@@ -207,7 +207,8 @@ export class Ext extends Ecs.World {
     set_mode(mode) { switch_mode(this, mode); }
 
     move_global(dir) {
-        if (this.auto_tiler?.is_seahorse) { this.auto_tiler.move_step(this, dir === 0 || dir === 1 ? -1 : 1); return; }
+        log.debug(`[kelp] move_global dir=${dir} seahorse=${Boolean(this.auto_tiler?.is_seahorse)}`);
+        if (this.auto_tiler?.is_seahorse) { move_in_strip(this, ['left', 'up', 'right', 'down'][dir]); return; }
         if (!this.auto_tiler) { snap_otter_window(this, dir); return; }
         const ent = this.focus_window()?.entity;
         if (dir === 0) this.tiler.move_left(this, ent); else if (dir === 1) this.tiler.move_up(this, ent);

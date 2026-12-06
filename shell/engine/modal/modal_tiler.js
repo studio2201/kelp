@@ -9,6 +9,7 @@ import {
     move_alongside_stack, move_from_stack, move_auto,
     resize_auto, locate_monitor, accept_tile,
 } from './modal_actions.js';
+import { resolve_target } from '../../../core/engine/seahorse/seahorse_tiler.js';
 
 export const Direction = Object.freeze({ Left: 0, Up: 1, Right: 2, Down: 3 });
 
@@ -71,12 +72,15 @@ export class ModalTiler {
 
     move(ext, window, x, y, w, h, direction, focus) {
         const win = window ? ext.windows.get(window) : null;
-        if (!win) return;
-        if (ext.auto_tiler?.is_seahorse && win.is_tilable(ext)) {
-            ext.auto_tiler.move_step(ext, direction === Direction.Left || direction === Direction.Up ? -1 : 1, win);
-            this.overlay_watch(ext, win);
-            return;
+        if (ext.auto_tiler?.is_seahorse) {
+            const target = resolve_target(ext, win);
+            if (target) {
+                ext.auto_tiler.move_step(ext, direction === Direction.Left || direction === Direction.Up ? -1 : 1, target);
+                this.overlay_watch(ext, target);
+                return;
+            }
         }
+        if (!win) return;
         const place_pointer = () => ext.register_fn(() => win.activate(true));
         if (ext.auto_tiler && win.is_tilable(ext)) {
             ext.register_fn(() => {
@@ -143,12 +147,12 @@ export class ModalTiler {
         this.resizing_window = true;
         try {
             if (ext.auto_tiler?.is_seahorse && !ext.contains_tag(this.window, Ecs.Floating)) {
-                const win = ext.windows.get(this.window);
-                if (win) {
+                const target = resolve_target(ext, ext.windows.get(this.window));
+                if (target) {
                     if (direction === Direction.Left || direction === Direction.Right)
-                        ext.auto_tiler.resize_column(ext, direction === Direction.Left ? -1 : 1, win);
-                    else ext.auto_tiler.toggle_orientation(ext, win);
-                    this.overlay_watch(ext, win);
+                        ext.auto_tiler.resize_column(ext, direction === Direction.Left ? -1 : 1, target);
+                    else ext.auto_tiler.toggle_orientation(ext, target);
+                    this.overlay_watch(ext, target);
                 }
             } else if (ext.auto_tiler && !ext.contains_tag(this.window, Ecs.Floating)) {
                 resize_auto(this, ext, direction);
