@@ -169,7 +169,7 @@ function add_support_links(group) {
     );
 }
 
-export function build_about_page(version_name = 'v2.6.0') {
+export function build_about_page(version_name = 'v2.7.0') {
     const page = new Adw.PreferencesPage({
         title: 'About & Support',
         icon_name: 'help-about-symbolic',
