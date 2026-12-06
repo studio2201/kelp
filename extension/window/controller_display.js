@@ -3,6 +3,7 @@
 
 import Gio from 'gi://Gio';
 import St from 'gi://St';
+import { ExtEvent } from '../engine/ecs/events.js';
 import { Rectangle } from '../engine/geom/rectangle.js';
 import { cascade_otter_windows, snap_otter_window } from '../engine/otter/otter_tiler.js';
 import { parse_rgba } from '../ui/settings/color.js';
@@ -170,6 +171,22 @@ export function sync_seahorse_peeks(ext, strip_id, rects) {
         pair[side].show();
     }
     sync_accent_styles(ext);
+}
+
+export function attach_display_signals(ext, connect, display) {
+    connect(display, 'window-created', (_d, win) => ext.register(ExtEvent.WindowCreate(win)));
+    connect(display, 'restacked', () => {
+        const win = ext.focus_window();
+        if (win) win.awaiting_first_restack = false;
+        win?.update_border_layout();
+    });
+    connect(display, 'notify::focus-window', () => {
+        ext.register_fn(() => {
+            const win = ext.focus_window();
+            if (win) ext.on_focused(win);
+        });
+    });
+    connect(display, 'workareas-changed', () => update_display_configuration(ext, true));
 }
 
 export function unload_theme(ext) {

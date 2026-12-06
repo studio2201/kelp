@@ -28,6 +28,8 @@ export class ShellWindow {
         this.entity = entity; this.meta = window; this.ext = ext;
         this.known_workspace = this.workspace_id();
         this.grab = false;
+        // Mutter asserts when a window is raised before it is in the stack.
+        this.awaiting_first_restack = false;
         this.stack = null; this.stack_Previously_hidden = false; this.smart_gapped = false;
         this.prev_rect = null; this.target_rect = null; this._move_seq = 0;
         this.border = new WindowBorder(this); this.window_signals = [];
@@ -59,6 +61,9 @@ export class ShellWindow {
     }
 
     activate(ext_or_move = true, maybe_move = true) {
+        // Mutter asserts on raise/focus before a new window is in its stack;
+        // the window is activated once 'restacked' has been seen.
+        if (this.awaiting_first_restack) return;
         const move_mouse = typeof ext_or_move === 'boolean' ? ext_or_move : maybe_move;
         const ext = this.ext, ws = this.meta.get_workspace();
         this.meta.unminimize();
