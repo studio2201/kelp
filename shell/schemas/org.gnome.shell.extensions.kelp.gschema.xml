@@ -286,6 +286,11 @@
             <summary>JSON-encoded user floating window exception rules and disabled system rules</summary>
         </key>
 
+        <key type="s" name="wm-overrides">
+            <default>'{}'</default>
+            <summary>Snapshot of the stock window-manager accelerators kelp suppressed</summary>
+        </key>
+
         <key type="u" name="log-level">
             <default>0</default>
             <summary>
