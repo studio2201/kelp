@@ -134,13 +134,16 @@ export class SeahorseTiler {
         if (!win || !this.attached.contains(win.entity)) return false;
         const strip = this._strip(ext.workspace_id(win));
         const idx = strip.cols.findIndex((e) => Ecs.entity_eq(e, win.entity)), target_idx = idx + delta;
-        if (idx === -1 || target_idx < 0 || target_idx >= strip.cols.length) return false;
+        if (idx === -1 || target_idx < 0 || target_idx >= strip.cols.length) {
+            log.debug(`[kelp] seahorse move rejected delta=${delta} entity=${win.entity} idx=${idx}` +
+                ` target=${target_idx} cols=${strip.cols.length}`);
+            return false;
+        }
         [strip.cols[idx], strip.cols[target_idx]] = [strip.cols[target_idx], strip.cols[idx]];
-        strip.active = idx; this._sync_scroll(strip); this.arrange_strip(ext, strip);
-        const next = ext.windows.get(strip.cols[idx]);
+        strip.active = target_idx; this._sync_scroll(strip); this.arrange_strip(ext, strip);
         log.debug(`[kelp] seahorse move delta=${delta} moved=${win.entity} from=${idx} to=${target_idx}` +
-            ` selected=${idx} next=${next?.entity ?? 'none'}`);
-        ext.register_fn?.(() => { if (next) { next.activate(ext, true); ext.on_focused(next); } });
+            ` selected=${target_idx} focus=${win.entity}`);
+        ext.register_fn?.(() => { win.activate(ext, true); ext.on_focused(win); });
         return true;
     }
 
