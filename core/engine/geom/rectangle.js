@@ -123,76 +123,52 @@ export class Rectangle {
     }
 }
 
-export function xend(rect) {
-    return rect.x + rect.width;
-}
-
-export function xcenter(rect) {
-    return rect.x + rect.width / 2;
-}
-
-export function yend(rect) {
-    return rect.y + rect.height;
-}
-
-export function ycenter(rect) {
-    return rect.y + rect.height / 2;
-}
-
-export function center(rect) {
-    return [xcenter(rect), ycenter(rect)];
-}
-
-export function north(rect) {
-    return [xcenter(rect), rect.y];
-}
-
-export function east(rect) {
-    return [xend(rect), ycenter(rect)];
-}
-
-export function south(rect) {
-    return [xcenter(rect), yend(rect)];
-}
-
-export function west(rect) {
-    return [rect.x, ycenter(rect)];
+// The anchor point of a rectangle on one of its sides: the centre, or the
+// midpoint of the named edge. `Side` names the edge.
+export function point_at(rect, side) {
+    const cx = rect.x + rect.width / 2;
+    const cy = rect.y + rect.height / 2;
+    if (side === Side.LEFT) return [rect.x, cy];
+    if (side === Side.TOP) return [cx, rect.y];
+    if (side === Side.RIGHT) return [rect.x + rect.width, cy];
+    if (side === Side.BOTTOM) return [cx, rect.y + rect.height];
+    return [cx, cy];
 }
 
 export function distance([ax, ay], [bx, by]) {
     return Math.hypot(bx - ax, by - ay);
 }
 
-export function directional_distance(a, b, fn_a, fn_b) {
-    return distance(fn_a(a), fn_b(b));
+export function directional_distance(a, b, side_a, side_b) {
+    return distance(point_at(a, side_a), point_at(b, side_b));
 }
 
 export function window_distance(win_a, win_b) {
-    return directional_distance(win_a.get_frame_rect(), win_b.get_frame_rect(), center, center);
+    return directional_distance(win_a.get_frame_rect(), win_b.get_frame_rect(), Side.CENTER, Side.CENTER);
 }
 
 export function upward_distance(win_a, win_b) {
-    return directional_distance(win_a.get_frame_rect(), win_b.get_frame_rect(), south, north);
+    return directional_distance(win_a.get_frame_rect(), win_b.get_frame_rect(), Side.BOTTOM, Side.TOP);
 }
 
 export function rightward_distance(win_a, win_b) {
-    return directional_distance(win_a.get_frame_rect(), win_b.get_frame_rect(), west, east);
+    return directional_distance(win_a.get_frame_rect(), win_b.get_frame_rect(), Side.LEFT, Side.RIGHT);
 }
 
 export function downward_distance(win_a, win_b) {
-    return directional_distance(win_a.get_frame_rect(), win_b.get_frame_rect(), north, south);
+    return directional_distance(win_a.get_frame_rect(), win_b.get_frame_rect(), Side.TOP, Side.BOTTOM);
 }
 
 export function leftward_distance(win_a, win_b) {
-    return directional_distance(win_a.get_frame_rect(), win_b.get_frame_rect(), east, west);
+    return directional_distance(win_a.get_frame_rect(), win_b.get_frame_rect(), Side.RIGHT, Side.LEFT);
 }
 
 export function nearest_side(ext, origin, rect) {
-    const left_d = distance(origin, west(rect));
-    const top_d = distance(origin, north(rect));
-    const right_d = distance(origin, east(rect));
-    const bottom_d = distance(origin, south(rect));
-    const center_d = distance(origin, center(rect));
+    const left_d = distance(origin, point_at(rect, Side.LEFT));
+    const top_d = distance(origin, point_at(rect, Side.TOP));
+    const right_d = distance(origin, point_at(rect, Side.RIGHT));
+    const bottom_d = distance(origin, point_at(rect, Side.BOTTOM));
+    const center_d = distance(origin, point_at(rect, Side.CENTER));
 
     let nearest = left_d < right_d ? [left_d, Side.LEFT] : [right_d, Side.RIGHT];
     if (top_d < nearest[0])
@@ -206,9 +182,9 @@ export function nearest_side(ext, origin, rect) {
 
 export function shortest_side(origin, rect) {
     return Math.min(
-        distance(origin, west(rect)),
-        distance(origin, north(rect)),
-        distance(origin, east(rect)),
-        distance(origin, south(rect))
+        distance(origin, point_at(rect, Side.LEFT)),
+        distance(origin, point_at(rect, Side.TOP)),
+        distance(origin, point_at(rect, Side.RIGHT)),
+        distance(origin, point_at(rect, Side.BOTTOM))
     );
 }

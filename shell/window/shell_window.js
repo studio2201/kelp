@@ -70,7 +70,7 @@ export class ShellWindow {
         if (ws) ws.activate_with_focus(this.meta, global.get_current_time());
         else this.meta.activate(global.get_current_time());
         this.meta.raise();
-        if (move_mouse && ext.settings.mouse_cursor_follows_active_window()) {
+        if (move_mouse && ext.settings.mouse_cursor_follow()) {
             place_cursor_on_rect(this.target_rect ?? this.rect(), ext.settings.mouse_cursor_focus_location());
         }
     }
@@ -172,7 +172,7 @@ export class ShellWindow {
         const ar = this.rect().clone(), br = other.rect().clone();
         this.move(ext, br);
         other.move(ext, ar);
-        if (ext.settings.mouse_cursor_follows_active_window()) {
+        if (ext.settings.mouse_cursor_follow()) {
             place_cursor_on_rect(br, ext.settings.mouse_cursor_focus_location());
         }
     }

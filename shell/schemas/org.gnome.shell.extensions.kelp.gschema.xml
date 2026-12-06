@@ -39,7 +39,7 @@
             <summary>Handle minimized to tray windows</summary>
         </key>
 
-        <key type="b" name="mouse-cursor-follows-active-window">
+        <key type="b" name="mouse-cursor-follow">
             <default>false</default>
             <summary>Move cursor to active window when navigating with keyboard shortcuts or touchpad gestures</summary>
         </key>

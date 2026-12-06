@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Libadwaita Preferences Shortcuts and About pages, border presets, and the suite accent sync.
+// Libadwaita preferences row builders, shortcuts and about pages, border presets, and the suite accent sync.
 
 import Adw from 'gi://Adw';
 import Gio from 'gi://Gio';
@@ -13,6 +13,37 @@ export const BORDER_PRESETS = Object.freeze([
     ['Ocean Cyan', 'rgb(106,215,225)'],
     ['Coral Red', 'rgb(255,0,0)'],
 ]);
+
+export function make_switch_row(title, subtitle, active, on_toggle) {
+    const row = new Adw.ActionRow({ title, subtitle });
+    const sw = new Gtk.Switch({ active: Boolean(active), valign: Gtk.Align.CENTER });
+    sw.connect('notify::active', () => on_toggle(sw.active));
+    row.add_suffix(sw);
+    row.activatable_widget = sw;
+    return [row, sw];
+}
+
+export function make_spin_row(title, subtitle, value, min, max, step, on_change) {
+    const row = new Adw.ActionRow({ title, subtitle });
+    const spin = Gtk.SpinButton.new_with_range(min, max, step);
+    spin.set_value(value);
+    spin.set_valign(Gtk.Align.CENTER);
+    spin.connect('value-changed', () => on_change(spin.get_value_as_int()));
+    row.add_suffix(spin);
+    row.activatable_widget = spin;
+    return [row, spin];
+}
+
+export function make_combo_row(title, subtitle, items, active_idx, on_change) {
+    const row = new Adw.ActionRow({ title, subtitle });
+    const combo = new Gtk.ComboBoxText({ valign: Gtk.Align.CENTER });
+    for (const item of items) combo.append_text(item);
+    combo.set_active(Math.max(0, active_idx));
+    combo.connect('changed', () => on_change(combo.get_active()));
+    row.add_suffix(combo);
+    row.activatable_widget = combo;
+    return [row, combo];
+}
 
 const SHORTCUT_GROUPS = Object.freeze([
     [
@@ -97,6 +128,47 @@ export function build_shortcuts_page() {
     return page;
 }
 
+// The support links of the about page: the extension portal, the source
+// repository, the sponsor page, the website, and the issue tracker.
+function add_support_links(group) {
+    add_link_row(
+        group,
+        'GNOME Extensions Page (extensions.gnome.org)',
+        'Install, rate, or review Kelp on the official GNOME Extensions portal',
+        'GNOME Extensions',
+        'https://extensions.gnome.org/extension/11479/kelp/',
+    );
+    add_link_row(
+        group,
+        'Star Kelp on GitHub',
+        'Star studio2201/kelp to help other GNOME &amp; Linux users discover Kelp',
+        'Star on GitHub',
+        'https://github.com/studio2201/kelp',
+    );
+    add_link_row(
+        group,
+        'Tuition, Not Coffee — Help send my daughter to college',
+        "Skip the coffee — 100% of sponsorships go toward my daughter's college &amp; future fund",
+        'Tuition, Not Coffee',
+        'https://ubermetroid.github.io/tuition-not-coffee',
+        'https://github.com/studio2201/kelp',
+    );
+    add_link_row(
+        group,
+        'Project Website &amp; Documentation',
+        'Explore the interactive mode guide, architecture overview, and shortcut reference',
+        'Open Website',
+        'https://studio2201.github.io/kelp/',
+    );
+    add_link_row(
+        group,
+        'Report an Issue or Request a Feature',
+        'Found a bug or window exception rule to add? Open an issue on GitHub',
+        'Report Issue',
+        'https://github.com/studio2201/kelp/issues',
+    );
+}
+
 export function build_about_page(version_name = 'v2.6.0') {
     const page = new Adw.PreferencesPage({
         title: 'About & Support',
@@ -135,43 +207,7 @@ export function build_about_page(version_name = 'v2.6.0') {
             'development helps keep GNOME 45–50 support fast and rock-solid.',
     });
 
-    add_link_row(
-        support_group,
-        'GNOME Extensions Page (extensions.gnome.org)',
-        'Install, rate, or review Kelp on the official GNOME Extensions portal',
-        'GNOME Extensions',
-        'https://extensions.gnome.org/extension/11479/kelp/',
-    );
-    add_link_row(
-        support_group,
-        'Star Kelp on GitHub',
-        'Star studio2201/kelp to help other GNOME &amp; Linux users discover Kelp',
-        'Star on GitHub',
-        'https://github.com/studio2201/kelp',
-    );
-    add_link_row(
-        support_group,
-        'Tuition, Not Coffee — Help send my daughter to college',
-        "Skip the coffee — 100% of sponsorships go toward my daughter's college &amp; future fund",
-        'Tuition, Not Coffee',
-        'https://ubermetroid.github.io/tuition-not-coffee',
-        'https://github.com/studio2201/kelp',
-    );
-    add_link_row(
-        support_group,
-        'Project Website &amp; Documentation',
-        'Explore the interactive mode guide, architecture overview, and shortcut reference',
-        'Open Website',
-        'https://studio2201.github.io/kelp/',
-    );
-    add_link_row(
-        support_group,
-        'Report an Issue or Request a Feature',
-        'Found a bug or window exception rule to add? Open an issue on GitHub',
-        'Report Issue',
-        'https://github.com/studio2201/kelp/issues',
-    );
-
+    add_support_links(support_group);
     page.add(support_group);
     return page;
 }

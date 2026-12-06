@@ -81,7 +81,7 @@ function verify_page_rules_and_lint(js_files, dirs) {
     }
 }
 
-function verify_process_boundaries_and_invariants() {
+function verify_boundaries_and_invariants() {
     const shared = new Set(['shell/prefs.js',
         'core/engine/geom/focus.js', 'core/engine/geom/rectangle.js', 'core/engine/octopus/forest.js',
         'core/engine/tilers.js', 'core/engine/seahorse/seahorse_tiler.js', 'core/engine/ecs/events.js',
@@ -162,12 +162,9 @@ function verify_installed_layout() {
 const js_files = [], dirs = [];
 walk_repo(REPO_ROOT, js_files, dirs);
 verify_page_rules_and_lint(js_files, dirs);
-verify_process_boundaries_and_invariants();
+verify_boundaries_and_invariants();
 verify_installed_layout();
 print(`OK: verified ${js_files.length} JS pages across ${dirs.length} directories against the shape ladder.`);
-
-
-
 
 
 
