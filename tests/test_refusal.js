@@ -226,16 +226,16 @@ function verify_frame_rect() {
 }
 
 function verify_source_guards() {
-    const border = read_text(GLib.build_filenamev([REPO_ROOT, 'window', 'window_border.js']));
+    const border = read_text(GLib.build_filenamev([REPO_ROOT, 'shell', 'window', 'window_border.js']));
     assert(border.includes('window_hint_visible(this.win, ext)'), 'the border consults the workspace guard');
     assert(border.includes('dialog_has_focus()'), 'the border yields to a focused dialog');
     assert(border.includes('addTopChrome'), 'the dialog hint is painted above the modal dialog group');
 
-    const signals = read_text(GLib.build_filenamev([REPO_ROOT, 'window', 'controller_signals.js']));
+    const signals = read_text(GLib.build_filenamev([REPO_ROOT, 'shell', 'window', 'controller_signals.js']));
     assert(signals.includes('ext.prev_focused[1] = null'), 'a workspace switch forgets the stale focus');
     assert(signals.includes('on_active_workspace'), 'a workspace switch checks the active workspace');
 
-    const shell = read_text(GLib.build_filenamev([REPO_ROOT, 'window', 'shell_window.js']));
+    const shell = read_text(GLib.build_filenamev([REPO_ROOT, 'shell', 'window', 'shell_window.js']));
     assert(shell.includes('if (this.awaiting_first_restack) return;'), 'activate waits for the first restack');
 }
 
