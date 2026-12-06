@@ -159,7 +159,8 @@ export class OctopusTiler {
 
     retile_all(ext) {
         const smart_gaps = ext.settings.smart_gaps();
-        for (const fork of this.forest.forks.values()) if (fork.is_toplevel) this.update_toplevel(ext, fork, fork.monitor, smart_gaps);
+        for (const fork of this.forest.forks.values()) if (fork.is_toplevel) this.update_toplevel(ext,
+            fork, fork.monitor, smart_gaps);
     }
 
     tile(ext, fork, area) { this.forest.tile(ext, fork, area); }
