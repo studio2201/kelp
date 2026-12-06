@@ -216,9 +216,10 @@ function verify_wm_overrides() {
     assert(kb.includes("'maximize': ['<Super>Up']") && kb.includes("'unmaximize': ['<Super>Down']") &&
         kb.includes("'minimize': ['<Super>h']") && kb.includes("'move-to-monitor-left': ['<Super><Shift>Left']"),
         'the stock accelerators kelp claims are the ones listed');
-    const apply_at = kb.indexOf('this.wm.apply()'), enable_at = kb.indexOf('this.enable(this.global)');
-    assert(apply_at !== -1 && enable_at !== -1 && apply_at < enable_at, 'the stock accelerators go before ours');
-    assert(kb.includes('if (!keybindings) this.wm.restore();'), 'the stock accelerators come back when kelp stops');
+    assert(kb.includes("'toggle-tiled-left': ['<Super>Left']") &&
+        kb.includes("'toggle-tiled-right': ['<Super>Right']") &&
+        kb.includes("'org.gnome.mutter.keybindings'") && kb.includes("'org.gnome.shell.keybindings'"),
+        'the GNOME 51 tiled split and the shell chord are claimed too');
 }
 function verify_seahorse_scroll() {
     const w = new Ecs.World(), env = make_tiler_env(w), { sh, fake_ext, g } = env, [e1, e2, e3, e4] = env.e;

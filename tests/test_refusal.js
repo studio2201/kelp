@@ -123,7 +123,7 @@ function verify_boundaries_and_invariants() {
         'button-press-event', 'scroll-event', 'touch-event', 'icons/kelp-octopus-symbolic.svg',
         'icons/kelp-seahorse-symbolic.svg', 'icons/kelp-otter-symbolic.svg', 'Octopus (2D BSP)',
         'Seahorse (Scrolling Columns)', 'Otter (Floating & Snap)', 'Tiling Mode &amp; Window Control',
-        'Toggle Maximize / Close Focused Window', 'v2.8.5', 'match_preset(', 'Three instant layout modes:',
+        'Toggle Maximize / Close Focused Window', 'v2.8.6', 'match_preset(', 'Three instant layout modes:',
         '"name": "Studio 2201: Kelp (Auto-Tiler)"', 'Sync Color Across Suite', 'sync_color_across_suite',
         'Select your default layout mode and tiling behavior', 'Customize the focus border ring and 1-click color presets',
     ];
@@ -222,6 +222,11 @@ function verify_source_guards() {
 
     const shell = read_text(GLib.build_filenamev([REPO_ROOT, 'shell', 'window', 'shell_window.js']));
     assert(shell.includes('if (this.awaiting_first_restack) return;'), 'activate waits for the first restack');
+
+    const keys = read_text(GLib.build_filenamev([REPO_ROOT, 'shell', 'window', 'keybindings.js']));
+    const apply_at = keys.indexOf('this.wm.apply('), enable_at = keys.indexOf('this.enable(this.global)');
+    assert(apply_at !== -1 && enable_at !== -1 && apply_at < enable_at, 'the stock accelerators go before ours');
+    assert(keys.includes('if (!keybindings) this.wm.restore();'), 'the stock accelerators come back when kelp stops');
 }
 
 function verify_regression_guards() {
