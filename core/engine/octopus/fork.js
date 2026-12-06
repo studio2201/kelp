@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Binary Space Partitioning (BSP) internal split node (Fork) managing branch geometry and ratios.
+// Binary Space Partitioning (BSP) split node (Fork) with branch geometry, ratios, and placement.
 
 import * as Ecs from '../ecs/world.js';
 import * as Rect from '../geom/rectangle.js';
@@ -182,7 +182,8 @@ export class Fork {
     }
 
     toggle_orientation() {
-        this.orientation = Rect.Orientation.HORIZONTAL === this.orientation ? Rect.Orientation.VERTICAL : Rect.Orientation.HORIZONTAL;
+        this.orientation = this.orientation === Rect.Orientation.HORIZONTAL
+            ? Rect.Orientation.VERTICAL : Rect.Orientation.HORIZONTAL;
         this.orientation_changed = true;
         if (this.n_toggled === 1) {
             if (this.right) {
@@ -194,5 +195,19 @@ export class Fork {
         } else {
             this.n_toggled += 1;
         }
+    }
+}
+
+export function place_new_fork(place_by, fork) {
+    const { x, y, width, height } = fork.area;
+    const [l, r] = fork.is_horizontal()
+        ? [new Rect.Rectangle([x, y, width / 2, height]), new Rect.Rectangle([x + width / 2, y, width / 2, height])]
+        : [new Rect.Rectangle([x, y, width, height / 2]), new Rect.Rectangle([x, y + height / 2, width, height / 2])];
+    if ('swap' in place_by) {
+        fork.set_orientation(place_by.orientation);
+        if (place_by.swap) fork.swap_branches();
+    } else if ('src' in place_by) {
+        const from = [place_by.src.x + place_by.src.width / 2, place_by.src.y + place_by.src.height / 2];
+        if (Rect.shortest_side(from, l) < Rect.shortest_side(from, r)) fork.swap_branches();
     }
 }

@@ -6,9 +6,10 @@ import Gdk from 'gi://Gdk';
 import Gtk from 'gi://Gtk';
 import { ExtensionPreferences } from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 import { FocusPosition } from '../core/engine/geom/focus.js';
-import { format_rgba, parse_rgba, sync_color_across_suite } from './ui/settings/color.js';
+import { format_rgba, parse_rgba } from './ui/settings/gsettings.js';
+import { sync_color_across_suite } from './ui/settings/prefs_pages.js';
 import { ExtensionSettings } from './ui/settings/gsettings.js';
-import { LOG_LEVELS } from '../core/ui/settings/log.js';
+import { LOG_LEVELS } from '../core/engine/ecs/events.js';
 import { BORDER_PRESETS, build_about_page, build_shortcuts_page } from './ui/settings/prefs_pages.js';
 
 function make_switch_row(title, subtitle, active, on_toggle) {
@@ -85,10 +86,8 @@ function build_tiling_page(ext_settings, settings, signals) {
         mcf_sw] = make_switch_row('Pointer Follows Active Window',
             'Warp cursor into the newly focused window on keyboard navigation',
         settings.mouse_cursor_follows_active_window(), (v) => settings.set_mouse_cursor_follows_active_window(v));
-    const focus_positions = [
-        FocusPosition.TopLeft, FocusPosition.TopRight,
-        FocusPosition.BottomLeft, FocusPosition.BottomRight, FocusPosition.Center,
-    ];
+    const focus_positions = [FocusPosition.TopLeft, FocusPosition.TopRight,
+        FocusPosition.BottomLeft, FocusPosition.BottomRight, FocusPosition.Center];
     const [fl_row,
         fl_combo] = make_combo_row('Focus Cursor Position', 'Target anchor when warping pointer to the active window',
         focus_positions, settings.mouse_cursor_focus_location(),
@@ -121,15 +120,16 @@ function build_tiling_page(ext_settings, settings, signals) {
         if (sk_sw.active !== settings.show_skip_taskbar()) sk_sw.active = settings.show_skip_taskbar();
         if (mw_spin.get_value_as_int() !== settings.max_window_width()) mw_spin.set_value(settings.max_window_width());
         if (ffm_sw.active !== settings.focus_follows_mouse()) ffm_sw.active = settings.focus_follows_mouse();
-        if (mcf_sw.active !== settings.mouse_cursor_follows_active_window()) mcf_sw.active = settings.mouse_cursor_follows_active_window();
-        if (fl_combo.get_active() !== settings.mouse_cursor_focus_location()) fl_combo.set_active(settings.mouse_cursor_focus_location());
+        const follow_cursor = settings.mouse_cursor_follows_active_window();
+        if (mcf_sw.active !== follow_cursor) mcf_sw.active = follow_cursor;
+        const focus_at = settings.mouse_cursor_focus_location();
+        if (fl_combo.get_active() !== focus_at) fl_combo.set_active(focus_at);
         if (ll_combo.get_active() !== settings.log_level()) ll_combo.set_active(settings.log_level());
     };
     const t_keys = [
-        'tiling-mode', 'tile-by-default', 'enable-shortcuts', 'smart-gaps', 'snap-to-grid',
-        'stacking-with-mouse', 'show-skip-taskbar', 'max-window-width',
-        'mouse-cursor-follows-active-window', 'mouse-cursor-focus-location', 'log-level',
-    ];
+        'tiling-mode', 'tile-by-default', 'enable-shortcuts', 'smart-gaps', 'snap-to-grid', 'stacking-with-mouse',
+        'show-skip-taskbar', 'max-window-width', 'mouse-cursor-follows-active-window',
+        'mouse-cursor-focus-location', 'log-level'];
     for (const k of t_keys) {
         if (ext_settings.settings_schema?.has_key(k)) signals.push([ext_settings,
             ext_settings.connect(`changed::${k}`, sync_tiling)]);
@@ -178,7 +178,7 @@ function build_appearance_page(ext_settings, settings, signals) {
 
     const sync_row = new Adw.ActionRow({
         title: 'Sync Color Across Suite',
-        subtitle: 'Apply this accent border color to all installed Studio 2201 extensions (Coral, Kelp, Reef, Seabed, Tide)',
+        subtitle: 'Apply this accent border color to all installed Studio 2201 extensions (Coral, Kelp, Reef, Seabed)',
     });
     const sync_btn = new Gtk.Button({ label: 'Sync Suite Color', valign: Gtk.Align.CENTER, css_classes: ['pill'] });
     sync_btn.connect('clicked', () => {

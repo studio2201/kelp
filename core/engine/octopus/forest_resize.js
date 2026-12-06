@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // BSP tree detachment, parent/sibling reassignment, and interactive fork boundary resizing.
 
-import { Movement } from '../geom/movement.js';
-import * as log from '../../ui/settings/log.js';
+import { Movement } from '../geom/focus.js';
+import * as log from '../../engine/ecs/events.js';
 import * as Node from './node.js';
 
 const { DOWN, UP, LEFT, RIGHT } = Movement;
@@ -210,9 +210,10 @@ export function resize_fork_in_forest(forest, ext, child_e, crect, mov, shrunk) 
         is_left = child.left.is_fork(child_e);
         if (child.area.contains(crect)) {
             if ((mov & UP) !== 0) {
-                if (shrunk ? child.area.y + child.area.height > src_node.area.y + src_node.area.height : !child.is_horizontal() ||
-                    !is_left)
-                    break;
+                const past = shrunk
+                    ? child.area.y + child.area.height > src_node.area.y + src_node.area.height
+                    : !child.is_horizontal() || !is_left;
+                if (past) break;
             } else if ((mov & DOWN) !== 0) {
                 if (shrunk ? child.area.y < src_node.area.y : child.is_horizontal() || is_left)
                     break;

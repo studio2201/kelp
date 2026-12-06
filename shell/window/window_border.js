@@ -5,8 +5,7 @@ import Clutter from 'gi://Clutter';
 import Meta from 'gi://Meta';
 import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
-import { FocusPosition } from '../../core/engine/geom/focus.js';
-import { hint_frame_rect, window_hint_visible } from '../../core/engine/geom/workspace.js';
+import { FocusPosition, hint_frame_rect, window_hint_visible } from '../../core/engine/geom/focus.js';
 
 function hint_style(ext) {
     const width = ext.settings.active_hint_size();
@@ -158,9 +157,12 @@ export class DialogHint {
             });
             // A border in global.window_group would sit below the modal dialog
             // group and never be seen; addTopChrome paints above every window.
+            // GNOME 51's chrome API accepts trackFullscreen and affectsStruts
+            // only; Params.parse rejects any other key, so passing one throws
+            // and the dialog hint is never painted. The hint stays out of the
+            // input region through `reactive: false` above, not a chrome param.
             Main.layoutManager.addTopChrome(this.border, {
                 affectsStruts: false,
-                affectsInputRegion: false,
                 trackFullscreen: false,
             });
         }

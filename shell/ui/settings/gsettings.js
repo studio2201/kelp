@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Typed wrapper (ExtensionSettings) around Kelp, desktop, and Mutter GSettings schemas.
+// Typed wrapper (ExtensionSettings) over the GSettings schemas plus the CSS colour codec it formats.
 
 import Gio from 'gi://Gio';
-import { parse_rgba, format_rgba } from './color.js';
 
 const INTERFACE_SCHEMA = 'org.gnome.desktop.interface';
 const INTERFACE_KEY = 'gtk-theme';
@@ -19,37 +18,19 @@ export function settings_new_schema(schema) {
     return source.lookup(schema, true) ? new Gio.Settings({ schema_id: schema }) : null;
 }
 
-const BOOL_KEYS = Object.freeze([
-    'active-hint',
-    'enable-shortcuts',
-    'mouse-cursor-follows-active-window',
-    'show-skip-taskbar',
-    'show-title',
-    'smart-gaps',
-    'snap-to-grid',
-    'stacking-with-mouse',
-]);
+const BOOL_KEYS = Object.freeze(['active-hint', 'enable-shortcuts', 'mouse-cursor-follows-active-window',
+    'show-skip-taskbar', 'show-title', 'smart-gaps', 'snap-to-grid', 'stacking-with-mouse']);
 
-const UINT_KEYS = Object.freeze([
-    'active-hint-border-radius',
-    'column-size',
-    'gap-inner',
-    'gap-outer',
-    'log-level',
-    'max-window-width',
-    'mouse-cursor-focus-location',
-    'row-size',
-]);
+const UINT_KEYS = Object.freeze(['active-hint-border-radius', 'column-size', 'gap-inner', 'gap-outer',
+    'log-level', 'max-window-width', 'mouse-cursor-focus-location', 'row-size']);
 
 export const TILING_MODES = Object.freeze(['octopus', 'seahorse', 'otter']);
 
 export class ExtensionSettings {
     constructor(ext_settings) {
         this.ext = ext_settings;
-        this.int = settings_new_schema(INTERFACE_SCHEMA);
-        this.a11y = settings_new_schema(A11Y_INTERFACE_SCHEMA);
-        this.wm = settings_new_schema(WM_PREFERENCES_SCHEMA);
-        this.mutter = settings_new_schema(MUTTER_SCHEMA);
+        this.int = settings_new_schema(INTERFACE_SCHEMA); this.a11y = settings_new_schema(A11Y_INTERFACE_SCHEMA);
+        this.wm = settings_new_schema(WM_PREFERENCES_SCHEMA); this.mutter = settings_new_schema(MUTTER_SCHEMA);
 
         for (const key of BOOL_KEYS) {
             const prop = key.replace(/-/g, '_');
@@ -65,15 +46,11 @@ export class ExtensionSettings {
 
         if (this.ext.settings_schema?.has_key('focus-right')) {
             const fr = this.ext.get_strv('focus-right');
-            if (fr.includes('<Super>l')) {
-                this.ext.set_strv('focus-right', fr.filter((k) => k !== '<Super>l'));
-            }
+            if (fr.includes('<Super>l')) this.ext.set_strv('focus-right', fr.filter((k) => k !== '<Super>l'));
         }
     }
 
-    tile_by_default() {
-        return this.ext.get_boolean('tile-by-default');
-    }
+    tile_by_default() { return this.ext.get_boolean('tile-by-default'); }
 
     tiling_mode() {
         if (!this.ext.settings_schema.has_key('tiling-mode')) {
@@ -107,9 +84,7 @@ export class ExtensionSettings {
     }
 
     active_hint_size() {
-        return this.ext.settings_schema?.has_key('active-hint-size')
-            ? this.ext.get_uint('active-hint-size')
-            : 2;
+        return this.ext.settings_schema?.has_key('active-hint-size') ? this.ext.get_uint('active-hint-size') : 2;
     }
 
     set_active_hint_size(size) {
@@ -210,3 +185,71 @@ export class ExtensionSettings {
         this.set_hint_color_rgba('rgb(255,0,0)');
     }
 }
+
+const DEFAULT_RGBA = Object.freeze({ red: 255, green: 0, blue: 0, alpha: 1.0 });
+
+function clamp_byte(v) {
+    const n = Number(v);
+    if (!Number.isFinite(n)) return 0;
+    return Math.max(0, Math.min(255, Math.round(n)));
+}
+
+function clamp_alpha(v) {
+    const n = Number(v);
+    if (!Number.isFinite(n)) return 1.0;
+    return Math.max(0.0, Math.min(1.0, n));
+}
+
+export function parse_rgba(input) {
+    if (typeof input !== 'string') return { ...DEFAULT_RGBA };
+    const s = input.trim();
+
+    if (/^#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(s)) {
+        const hex = s.slice(1);
+        if (hex.length <= 4) {
+            const alpha = hex.length === 4 ? parseInt(hex[3] + hex[3], 16) / 255 : 1.0;
+            return {
+                red: clamp_byte(parseInt(hex[0] + hex[0], 16)),
+                green: clamp_byte(parseInt(hex[1] + hex[1], 16)),
+                blue: clamp_byte(parseInt(hex[2] + hex[2], 16)),
+                alpha: clamp_alpha(alpha),
+            };
+        }
+        const alpha = hex.length === 8 ? parseInt(hex.slice(6, 8), 16) / 255 : 1.0;
+        return {
+            red: clamp_byte(parseInt(hex.slice(0, 2), 16)),
+            green: clamp_byte(parseInt(hex.slice(2, 4), 16)),
+            blue: clamp_byte(parseInt(hex.slice(4, 6), 16)),
+            alpha: clamp_alpha(alpha),
+        };
+    }
+
+    const num = '[-+]?(?:\\d+\\.?\\d*|\\.\\d+)(?:e[-+]?\\d+)?';
+    const match = s.match(new RegExp(`^rgba?\\(\\s*(${num})\\s*,\\s*(${num})\\s*,\\s*(${num})(?:\\s*,\\s*(${num}%?))?\\s*\\)$`,
+        'i'));
+    if (match) {
+        let alpha = 1.0;
+        if (match[4] !== undefined) {
+            const raw_a = match[4];
+            alpha = raw_a.endsWith('%') ? parseFloat(raw_a) / 100 : parseFloat(raw_a);
+        }
+        return {
+            red: clamp_byte(parseFloat(match[1])),
+            green: clamp_byte(parseFloat(match[2])),
+            blue: clamp_byte(parseFloat(match[3])),
+            alpha: clamp_alpha(alpha),
+        };
+    }
+
+    return { ...DEFAULT_RGBA };
+}
+
+export function format_rgba(rgba) {
+    const src = rgba && typeof rgba === 'object' ? rgba : DEFAULT_RGBA;
+    const r = clamp_byte(src.red);
+    const g = clamp_byte(src.green);
+    const b = clamp_byte(src.blue);
+    const a = clamp_alpha(src.alpha);
+    return `rgba(${r}, ${g}, ${b}, ${a})`;
+}
+

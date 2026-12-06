@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Tabbed window stack container managing St.BoxLayout tab headers and actor visibility.
 
-import Clutter from 'gi://Clutter';
 import St from 'gi://St';
 import * as Ecs from '../../core/engine/ecs/world.js';
 import {
@@ -9,7 +8,7 @@ import {
     active_tab_style,
     create_stack_tab,
     disconnect_stack_tab,
-} from './stack_widgets.js';
+} from './settings/color.js';
 
 export const TAB_HEIGHT = 24;
 

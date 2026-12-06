@@ -3,15 +3,18 @@
 
 import GLib from 'gi://GLib';
 import Gio from 'gi://Gio';
-import { SUITE_COLOR_TARGETS, sync_color_across_suite } from '../shell/ui/settings/color.js';
+import { SUITE_COLOR_TARGETS, sync_color_across_suite } from '../shell/ui/settings/prefs_pages.js';
 import {
     HINT_DIALOG, HINT_NONE, HINT_WINDOW, hint_frame_rect, hint_target,
     on_active_workspace, window_hint_visible,
-} from '../core/engine/geom/workspace.js';
+} from '../core/engine/geom/focus.js';
 const DECODER = new TextDecoder('utf-8');
 const REPO_ROOT = Gio.File.new_for_uri(import.meta.url).get_parent().get_parent().get_path();
 const BANNED_STEMS = new Set(['util',
     'utils', 'lib', 'helper', 'helpers', 'common', 'misc', 'shared', 'base', 'core', 'types', 'mod']);
+// GNOME 51's chrome API accepts only these two keys. Params.parse throws on
+// any other one, so a stray key silently kills the actor that was added.
+const CHROME_PARAMS = new Set(['trackFullscreen', 'affectsStruts']);
 const CODE_ROOTS = ['core', 'shell'].map((name) => GLib.build_filenamev([REPO_ROOT, name]));
 const is_code = (file) => CODE_ROOTS.some((root) => file.startsWith(root + '/'));
 function assert(cond, msg) { if (!cond) throw new Error(`Verification failed: ${msg}`); }
@@ -34,7 +37,7 @@ function walk_repo(dir_path, js_files, dirs) {
 }
 
 function verify_page_rules_and_lint(js_files, dirs) {
-    assert(js_files.length >= 36, `expected >= 36 .js files, found ${js_files.length}`);
+    assert(js_files.length <= 32, `expected <= 32 .js files, found ${js_files.length}`);
     const legacy = ['imports.gi', 'imports.ui', 'imports.misc', 'ExtensionUtils', 'Meta.LaterType', 'Clutter.Container'];
     for (const file of js_files) {
         const content = read_text(file);
@@ -72,9 +75,6 @@ function verify_page_rules_and_lint(js_files, dirs) {
             `Directory density violation: ${dir_path} has ${visible.length} visible entries (max 8): ${visible.join(', ')}`);
         for (const name of visible) {
             if (dir_path === REPO_ROOT && name === 'core') continue;
-            if (dir_path === REPO_ROOT && name === 'core') continue;
-            if (dir_path === REPO_ROOT && name === 'core') continue;
-            if (dir_path === REPO_ROOT && name === 'core') continue;
             const stem = (name.includes('.') ? name.slice(0, name.lastIndexOf('.')) : name).toLowerCase();
             assert(!BANNED_STEMS.has(stem), `Banned generic name '${name}' in ${dir_path}`);
         }
@@ -83,10 +83,9 @@ function verify_page_rules_and_lint(js_files, dirs) {
 
 function verify_process_boundaries_and_invariants() {
     const shared = new Set(['shell/prefs.js',
-        'core/engine/geom/focus.js', 'core/engine/geom/movement.js', 'core/engine/geom/rectangle.js',
-        'core/engine/octopus/forest.js', 'core/engine/otter/otter_tiler.js', 'core/engine/seahorse/seahorse_tiler.js',
-        'shell/ui/settings/gsettings.js',
-            'shell/ui/settings/color.js', 'core/ui/settings/log.js', 'shell/ui/settings/prefs_pages.js']);
+        'core/engine/geom/focus.js', 'core/engine/geom/rectangle.js', 'core/engine/octopus/forest.js',
+        'core/engine/tilers.js', 'core/engine/seahorse/seahorse_tiler.js', 'core/engine/ecs/events.js',
+        'shell/ui/settings/gsettings.js', 'shell/ui/settings/prefs_pages.js']);
     const queue = Array.from(shared),
         compositor_only = ['gi://Meta', 'gi://Clutter', 'gi://St', 'gi://Shell', 'resource:///org/gnome/shell/'];
     while (queue.length > 0) {
@@ -105,10 +104,9 @@ function verify_process_boundaries_and_invariants() {
         }
     }
     const check_files = [
-        'shell/extension.js', 'shell/prefs.js', 'shell/ui/settings/prefs_pages.js', 'shell/ui/stack_widgets.js',
+        'shell/extension.js', 'shell/prefs.js', 'shell/ui/settings/prefs_pages.js', 'shell/ui/settings/color.js',
         'shell/window/controller_display.js', 'shell/ui/exception_dialog.js', 'metadata.json',
-        'shell/schemas/org.gnome.shell.extensions.kelp.gschema.xml', 'shell/ui/panel_indicator.js',
-    ];
+        'shell/schemas/org.gnome.shell.extensions.kelp.gschema.xml', 'shell/ui/panel_indicator.js'];
     const combined = check_files.map((rel) => read_text(GLib.build_filenamev([REPO_ROOT, rel]))).join('\n');
     const reqs = [
         'export default class KelpExtension extends Extension', 'this.unload_theme()', 'this.ext.destroy()',
@@ -150,15 +148,11 @@ function verify_installed_layout() {
             const name = info.get_name();
             if (name.startsWith('.')) continue;
             const full = GLib.build_filenamev([dir, name]);
-            if (info.get_file_type() === Gio.FileType.DIRECTORY) {
-                stack.push(full);
-                continue;
-            }
+            if (info.get_file_type() === Gio.FileType.DIRECTORY) { stack.push(full); continue; }
             if (!name.endsWith('.js')) continue;
             for (const match of read_text(full).matchAll(pattern)) {
                 const target = Gio.File.new_for_path(full).get_parent().resolve_relative_path(match[1]);
-                assert(target.query_exists(null),
-                    'the installed layout does not resolve ' + match[1] + ' from ' + name);
+                assert(target.query_exists(null), 'the installed layout does not resolve ' + match[1] + ' from ' + name);
             }
         }
         enumerator.close(null);
@@ -179,18 +173,12 @@ print(`OK: verified ${js_files.length} JS pages across ${dirs.length} directorie
 
 
 function fake_window(ws, monitor = 0, minimized = false) {
-    return {
-        meta: { minimized, get_monitor: () => monitor },
-        workspace_id: () => ws,
-    };
+    return { meta: { minimized, get_monitor: () => monitor }, workspace_id: () => ws };
 }
 
 function fake_ext(active, ignored = false, hint_on = true) {
-    return {
-        active_workspace: () => active,
-        should_ignore_workspace: () => ignored,
-        settings: { active_hint: () => hint_on },
-    };
+    return { active_workspace: () => active, should_ignore_workspace: () => ignored,
+        settings: { active_hint: () => hint_on } };
 }
 
 function verify_workspace_guard() {
@@ -239,8 +227,27 @@ function verify_source_guards() {
     assert(shell.includes('if (this.awaiting_first_restack) return;'), 'activate waits for the first restack');
 }
 
+function verify_regression_guards() {
+    const empty = /(?:^|\n)\s*(?:async\s+|static\s+|get\s+|set\s+)?[A-Za-z_$][\w$]*\s*\([^)]*\)\s*\{\s*\}/;
+    for (const file of js_files) {
+        const content = read_text(file);
+        assert(!empty.test(content), `Empty method body in ${file}: a stub is a regression`);
+        for (let at = content.indexOf('addTopChrome('); at !== -1; at = content.indexOf('addTopChrome(', at + 13)) {
+            const body = content.slice(at + 13, content.indexOf(')', at + 13)).replace(/\/\/[^\n]*/g, '');
+            for (const key of body.matchAll(/([A-Za-z_$][\w$]*)\s*:/g))
+                assert(CHROME_PARAMS.has(key[1]), `Unsupported chrome parameter '${key[1]}' in ${file}`);
+        }
+    }
+    const modal = read_text(GLib.build_filenamev([REPO_ROOT, 'shell', 'engine', 'modal', 'modal_tiler.js']));
+    for (const [n, d] of [['move_left', 'Left'], ['move_down', 'Down'], ['move_up', 'Up'], ['move_right', 'Right']]) {
+        const at = modal.indexOf(`${n}(ext,`), body = at === -1 ? '' : modal.slice(at, modal.indexOf(';', at));
+        assert(at !== -1 && body.includes(`Direction.${d}`) && body.includes('this.move('),
+            `${n} must delegate to move() towards ${d}`);
+    }
+}
 verify_workspace_guard();
 verify_hint_target();
 verify_frame_rect();
 verify_source_guards();
-console.log('OK: refusal tests passed - hint workspace guard and dialog target verified.');
+verify_regression_guards();
+console.log('OK: refusal tests passed - hint workspace guard, dialog target and regression guards verified.');

@@ -16,33 +16,23 @@ export const Direction = Object.freeze({ Left: 0, Up: 1, Right: 2, Down: 3 });
 
 export class ModalTiler {
     constructor(ext) {
-        this.window = null;
-        this.moving = false;
-        this.resizing_window = false;
-        this.swap_window = null;
+        this.window = null; this.moving = false; this.resizing_window = false; this.swap_window = null;
         this.keybindings = {
-            'management-orientation': () => this.toggle_orientation(ext),
-            'tile-move-left': () => this.move_left(ext),
-            'tile-move-down': () => this.move_down(ext),
-            'tile-move-up': () => this.move_up(ext),
-            'tile-move-right': () => this.move_right(ext),
-            'tile-resize-left': () => this.resize(ext, Direction.Left),
-            'tile-resize-down': () => this.resize(ext, Direction.Down),
-            'tile-resize-up': () => this.resize(ext, Direction.Up),
-            'tile-resize-right': () => this.resize(ext, Direction.Right),
-            'tile-swap-left': () => this.swap_left(ext),
-            'tile-swap-down': () => this.swap_down(ext),
-            'tile-swap-up': () => this.swap_up(ext),
-            'tile-swap-right': () => this.swap_right(ext),
-            'tile-accept': () => this.accept(ext),
-            'tile-reject': () => this.exit(ext),
-            'toggle-stacking': () => this.toggle_stacking(ext),
+            'management-orientation': () => this.toggle_orientation(ext), 'tile-move-left': () => this.move_left(ext),
+            'tile-move-down': () => this.move_down(ext), 'tile-move-up': () => this.move_up(ext),
+            'tile-move-right': () => this.move_right(ext), 'tile-resize-left': () => this.resize(ext, Direction.Left),
+            'tile-resize-down': () => this.resize(ext, Direction.Down), 'tile-resize-up': () => this.resize(ext, Direction.Up),
+            'tile-resize-right': () => this.resize(ext, Direction.Right), 'tile-swap-left': () => this.swap_left(ext),
+            'tile-swap-down': () => this.swap_down(ext), 'tile-swap-up': () => this.swap_up(ext),
+            'tile-swap-right': () => this.swap_right(ext), 'tile-accept': () => this.accept(ext),
+            'tile-reject': () => this.exit(ext), 'toggle-stacking': () => this.toggle_stacking(ext),
         };
     }
 
     toggle_orientation(ext) {
         const window = ext.focus_window();
-        if (window && ext.auto_tiler) { ext.auto_tiler.toggle_orientation(ext, window); ext.register_fn(() => window.activate(true)); }
+        if (window &&
+            ext.auto_tiler) { ext.auto_tiler.toggle_orientation(ext, window); ext.register_fn(() => window.activate(true)); }
     }
 
     toggle_stacking(ext) {
@@ -57,19 +47,14 @@ export class ModalTiler {
     }
 
     change(overlay, rect, dx, dy, dw, dh, snap = true) {
-        const changed = new Rect.Rectangle([
-            overlay.x + dx * rect.width, overlay.y + dy * rect.height,
-            overlay.width + dw * rect.width, overlay.height + dh * rect.height,
-        ]);
+        const changed = new Rect.Rectangle([overlay.x + dx * rect.width, overlay.y + dy * rect.height,
+            overlay.width + dw * rect.width, overlay.height + dh * rect.height]);
         if (snap) {
             changed.x = Rect.round_increment(changed.x - rect.x, rect.width) + rect.x;
             changed.y = Rect.round_increment(changed.y - rect.y, rect.height) + rect.y;
             changed.width = Math.max(rect.width, Rect.round_increment(changed.width, rect.width));
             changed.height = Math.max(rect.height, Rect.round_increment(changed.height, rect.height));
-        } else {
-            changed.width = Math.max(rect.width, changed.width);
-            changed.height = Math.max(rect.height, changed.height);
-        }
+        } else { changed.width = Math.max(rect.width, changed.width); changed.height = Math.max(rect.height, changed.height); }
         const monitors = tile_monitors(changed);
         if (monitors.length === 0) return this;
         let min_x = null, min_y = null, max_x = null, max_y = null;
@@ -79,10 +64,9 @@ export class ModalTiler {
             if (max_x === null || monitor.x + monitor.width > max_x) max_x = monitor.x + monitor.width;
             if (max_y === null || monitor.y + monitor.height > max_y) max_y = monitor.y + monitor.height;
         }
-        if (
-            min_x === null || min_y === null || max_x === null || max_y === null ||
-            changed.x < min_x || changed.x + changed.width > max_x || changed.y < min_y || changed.y + changed.height > max_y
-        ) return this;
+        if (min_x === null || min_y === null || max_x === null || max_y === null
+            || changed.x < min_x || changed.x + changed.width > max_x
+            || changed.y < min_y || changed.y + changed.height > max_y) return this;
         Object.assign(overlay, { x: changed.x, y: changed.y, width: changed.width, height: changed.height });
         return this;
     }
@@ -103,11 +87,10 @@ export class ModalTiler {
                 const move_to = focus();
                 this.moving = true;
                 try {
-                    if (ext.auto_tiler) {
-                        const s = ext.auto_tiler.find_stack(focused.entity);
-                        if (s) { this.move_from_stack(ext, s, focused, direction); place_pointer(); return; }
-                    }
-                    if (move_to !== null && move_to !== undefined) move_auto(this, ext, focused, move_to, direction === Direction.Left);
+                    const s = ext.auto_tiler?.find_stack?.(focused.entity);
+                    if (s) { this.move_from_stack(ext, s, focused, direction); place_pointer(); return; }
+                    if (move_to !== null &&
+                        move_to !== undefined) move_auto(this, ext, focused, move_to, direction === Direction.Left);
                     place_pointer();
                 } finally {
                     this.moving = false;
@@ -116,12 +99,15 @@ export class ModalTiler {
         } else {
             this.swap_window = null;
             const snap = ext.settings?.snap_to_grid?.() ?? true;
-            this.rect_by_active_area(ext, (_m, r) => this.change(ext.overlay, r, x, y, w, h, snap).change(ext.overlay, r, 0, 0, 0, 0, snap));
+            this.rect_by_active_area(ext,
+                (_m, r) => this.change(ext.overlay, r, x, y, w, h, snap).change(ext.overlay, r, 0, 0, 0, 0, snap));
         }
     }
 
     move_alongside_stack(ext, stack_ctx, focused, direction) { move_alongside_stack(this, ext, stack_ctx, focused, direction); }
-    move_from_stack(ext, stack_ctx, focused, direction, force_detach = false) { move_from_stack(this, ext, stack_ctx, focused, direction, force_detach); }
+    move_from_stack(ext,
+        stack_ctx,
+        focused, direction, force_detach = false) { move_from_stack(this, ext, stack_ctx, focused, direction, force_detach); }
 
     overlay_watch(ext, window) {
         ext.register_fn(() => {
@@ -137,10 +123,22 @@ export class ModalTiler {
         if (rect) callback(monitor, rect);
     }
 
-    move_left(ext, window) { this.move(ext, window ?? this.window, -1, 0, 0, 0, Direction.Left, move_window_or_monitor(ext, ext.focus_selector.left, Meta.DisplayDirection.LEFT)); }
-    move_down(ext, window) { this.move(ext, window ?? this.window, 0, 1, 0, 0, Direction.Down, move_window_or_monitor(ext, ext.focus_selector.down, Meta.DisplayDirection.DOWN)); }
-    move_up(ext, window) { this.move(ext, window ?? this.window, 0, -1, 0, 0, Direction.Up, move_window_or_monitor(ext, ext.focus_selector.up, Meta.DisplayDirection.UP)); }
-    move_right(ext, window) { this.move(ext, window ?? this.window, 1, 0, 0, 0, Direction.Right, move_window_or_monitor(ext, ext.focus_selector.right, Meta.DisplayDirection.RIGHT)); }
+    move_left(ext,
+        window) { this.move(ext,
+        window ?? this.window,
+        -1, 0, 0, 0, Direction.Left, move_window_or_monitor(ext, ext.focus_selector.left, Meta.DisplayDirection.LEFT)); }
+    move_down(ext,
+        window) { this.move(ext,
+        window ?? this.window,
+        0, 1, 0, 0, Direction.Down, move_window_or_monitor(ext, ext.focus_selector.down, Meta.DisplayDirection.DOWN)); }
+    move_up(ext,
+        window) { this.move(ext,
+        window ?? this.window,
+        0, -1, 0, 0, Direction.Up, move_window_or_monitor(ext, ext.focus_selector.up, Meta.DisplayDirection.UP)); }
+    move_right(ext,
+        window) { this.move(ext,
+        window ?? this.window,
+        1, 0, 0, 0, Direction.Right, move_window_or_monitor(ext, ext.focus_selector.right, Meta.DisplayDirection.RIGHT)); }
 
     resize(ext, direction) {
         if (!this.window) return;
@@ -149,20 +147,26 @@ export class ModalTiler {
             if (ext.auto_tiler?.is_seahorse && !ext.contains_tag(this.window, Ecs.Floating)) {
                 const win = ext.windows.get(this.window);
                 if (win) {
-                    if (direction === Direction.Left || direction === Direction.Right) {
+                    if (direction === Direction.Left || direction === Direction.Right)
                         ext.auto_tiler.resize_column(ext, direction === Direction.Left ? -1 : 1, win);
-                    } else {
-                        ext.auto_tiler.toggle_orientation(ext, win);
-                    }
+                    else ext.auto_tiler.toggle_orientation(ext, win);
                     this.overlay_watch(ext, win);
                 }
             } else if (ext.auto_tiler && !ext.contains_tag(this.window, Ecs.Floating)) {
                 resize_auto(this, ext, direction);
             } else {
-                const [x, y, w, h] = direction === Direction.Down ? [0, 0, 0, 1] : direction === Direction.Left ? [0, 0, -1, 0] : direction === Direction.Up ? [0, 0, 0, -1] : [0, 0, 1, 0];
+                const [x,
+                    y,
+                    w,
+                    h] = direction === Direction.Down ? [0,
+                    0,
+                    0,
+                    1] : direction === Direction.Left ? [0,
+                    0, -1, 0] : direction === Direction.Up ? [0, 0, 0, -1] : [0, 0, 1, 0];
                 this.swap_window = null;
                 const snap = ext.settings?.snap_to_grid?.() ?? true;
-                this.rect_by_active_area(ext, (_m, r) => this.change(ext.overlay, r, x, y, w, h, snap).change(ext.overlay, r, 0, 0, 0, 0, snap));
+                this.rect_by_active_area(ext,
+                    (_m, r) => this.change(ext.overlay, r, x, y, w, h, snap).change(ext.overlay, r, 0, 0, 0, 0, snap));
             }
         } finally {
             this.resizing_window = false;
@@ -177,8 +181,7 @@ export class ModalTiler {
 
     _swap_dir(ext, select_fn, seahorse_delta = 1) {
         if (ext.auto_tiler?.is_seahorse) {
-            ext.auto_tiler.move_step(ext, seahorse_delta);
-            const win = ext.focus_window();
+            ext.auto_tiler.move_step(ext, seahorse_delta); const win = ext.focus_window();
             if (win) this.overlay_watch(ext, win);
             return;
         }
@@ -245,6 +248,7 @@ function tile_monitors(rect) {
     const workspace = global.workspace_manager.get_active_workspace();
     return Main.layoutManager.monitors
         .map((_m, i) => workspace.get_work_area_for_monitor(i))
-        .filter((m) => rect.x + rect.width > m.x && rect.y + rect.height > m.y && rect.x < m.x + m.width && rect.y < m.y + m.height)
+        .filter((m) => rect.x + rect.width > m.x &&
+            rect.y + rect.height > m.y && rect.x < m.x + m.width && rect.y < m.y + m.height)
         .sort((a, b) => a.width * a.height - b.width * b.height);
 }

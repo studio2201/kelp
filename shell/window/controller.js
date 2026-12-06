@@ -3,23 +3,22 @@
 
 import St from 'gi://St';
 import * as Ecs from '../../core/engine/ecs/world.js';
-import { WakeupExecutor } from '../engine/ecs/executor.js';
+import { WakeupExecutor } from '../../core/engine/ecs/events.js';
 import { ExtEvent, GlobalEvent } from '../../core/engine/ecs/events.js';
 import { FocusSelector } from '../../core/engine/geom/focus.js';
 import { ModalTiler } from '../engine/modal/modal_tiler.js';
 import { Forest } from '../../core/engine/octopus/forest.js';
 import { OctopusTiler } from '../../core/engine/octopus/octopus_tiler.js';
-import { cascade_otter_windows, is_on_active_workspace, snap_otter_window } from '../../core/engine/otter/otter_tiler.js';
+import { cascade_otter_windows, is_on_active_workspace, snap_otter_window } from '../../core/engine/tilers.js';
 import { SeahorseTiler } from '../../core/engine/seahorse/seahorse_tiler.js';
 import { ExtensionSettings, TILING_MODES } from '../ui/settings/gsettings.js';
 import { Config, clear_regex_cache } from '../../core/ui/settings/float_rules.js';
-import * as log from '../../core/ui/settings/log.js';
+import * as log from '../../core/engine/ecs/events.js';
 import { Indicator } from '../ui/panel_indicator.js';
 import { ExceptionDialog } from '../ui/exception_dialog.js';
 import { ShellWindow, is_screen_lock_window } from './shell_window.js';
 import { DialogHint, focused_dialog_panel, ui_group_rect } from './window_border.js';
-import { Keybindings } from './keybindings.js';
-import { switch_mode } from '../../core/window/mode_switch.js';
+import { Keybindings, switch_mode } from './keybindings.js';
 import {
     clear_seahorse_peeks, load_theme, monitor_work_area, restore_edge_tiling,
     set_edge_tiling, sync_seahorse_peeks, unload_theme, update_scale,
