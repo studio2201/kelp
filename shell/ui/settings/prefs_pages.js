@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Libadwaita Preferences Shortcuts and About pages plus border color presets.
+// Libadwaita Preferences Shortcuts and About pages, border presets, and the suite accent sync.
 
 import Adw from 'gi://Adw';
 import Gio from 'gi://Gio';
+import GLib from 'gi://GLib';
+import { parse_rgba, format_rgba } from './gsettings.js';
 import Gtk from 'gi://Gtk';
 
 export const BORDER_PRESETS = Object.freeze([
@@ -172,4 +174,39 @@ export function build_about_page(version_name = 'v2.5.0') {
 
     page.add(support_group);
     return page;
+}
+
+export const SUITE_COLOR_TARGETS = Object.freeze([
+    Object.freeze(['coral@studio2201.github.io', 'org.gnome.shell.extensions.coral', 'border-color-rgba']),
+    Object.freeze(['kelp@studio2201.github.io', 'org.gnome.shell.extensions.kelp', 'hint-color-rgba']),
+    Object.freeze(['reef@studio2201.github.io', 'org.gnome.shell.extensions.reef', 'border-color-rgba']),
+    Object.freeze(['seabed@studio2201.github.io', 'org.gnome.shell.extensions.seabed', 'border-color-rgba']),
+    Object.freeze(['shoal@studio2201.github.io', 'org.gnome.shell.extensions.shoal', 'attention-color-rgba']),
+]);
+
+export function sync_color_across_suite(css_color, ext_base_dir = null, backend = null) {
+    const normalized = format_rgba(parse_rgba(css_color));
+    const base_dir = ext_base_dir || GLib.build_filenamev([GLib.get_user_data_dir(), 'gnome-shell', 'extensions']);
+    const default_src = Gio.SettingsSchemaSource.get_default();
+    let updated = 0;
+    for (let i = 0; i < SUITE_COLOR_TARGETS.length; i += 1) {
+        const [uuid, schema_id, key] = SUITE_COLOR_TARGETS[i];
+        const schema_dir = GLib.build_filenamev([base_dir, uuid, 'schemas']);
+        const compiled = GLib.build_filenamev([schema_dir, 'gschemas.compiled']);
+        if (!GLib.file_test(compiled, GLib.FileTest.IS_REGULAR)) continue;
+        try {
+            const src = Gio.SettingsSchemaSource.new_from_directory(schema_dir, default_src, false);
+            const schema = src.lookup(schema_id, true);
+            if (!schema || !schema.has_key(key)) continue;
+            const gs = backend
+                ? new Gio.Settings({ settings_schema: schema, backend })
+                : new Gio.Settings({ settings_schema: schema });
+            if (gs.is_writable(key)) {
+                gs.set_string(key, normalized);
+                updated += 1;
+            }
+        } catch (_e) { /* skip unavailable extension schema */ }
+    }
+    Gio.Settings.sync();
+    return updated;
 }

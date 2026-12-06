@@ -1,83 +1,121 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// CSS color parser, sRGB relative luminance calculator, and suite-wide accent color synchronizer.
+// Stack tab bar widgets with the relative-luminance helpers that pick their text colour.
 
-import GLib from 'gi://GLib';
-import Gio from 'gi://Gio';
+import Clutter from 'gi://Clutter';
+import St from 'gi://St';
+import { parse_rgba } from './gsettings.js';
 
-const DEFAULT_RGBA = Object.freeze({ red: 255, green: 0, blue: 0, alpha: 1.0 });
 
-export const SUITE_COLOR_TARGETS = Object.freeze([
-    Object.freeze(['coral@studio2201.github.io', 'org.gnome.shell.extensions.coral', 'border-color-rgba']),
-    Object.freeze(['kelp@studio2201.github.io', 'org.gnome.shell.extensions.kelp', 'hint-color-rgba']),
-    Object.freeze(['reef@studio2201.github.io', 'org.gnome.shell.extensions.reef', 'border-color-rgba']),
-    Object.freeze(['seabed@studio2201.github.io', 'org.gnome.shell.extensions.seabed', 'border-color-rgba']),
-    Object.freeze(['shoal@studio2201.github.io', 'org.gnome.shell.extensions.shoal', 'attention-color-rgba']),
-    Object.freeze(['tide@studio2201.github.io', 'org.gnome.shell.extensions.tide', 'border-color-rgba']),
-]);
+export const INACTIVE_TAB_STYLE = null;
+export const URGENT_TAB_STYLE = 'background: #712600; color: white;';
 
-function clamp_byte(v) {
-    const n = Number(v);
-    if (!Number.isFinite(n)) return 0;
-    return Math.max(0, Math.min(255, Math.round(n)));
+/**
+ * Computes the inline CSS style for the active stack tab from the user's configured
+ * active-hint color, choosing white or black text via WCAG relative luminance.
+ */
+export function active_tab_style(ext) {
+    const color = ext.settings.hint_color_rgba();
+    const text = text_color_for_css(color);
+    return `background: ${color}; color: ${text};`;
 }
 
-function clamp_alpha(v) {
-    const n = Number(v);
-    if (!Number.isFinite(n)) return 1.0;
-    return Math.max(0.0, Math.min(1.0, n));
-}
-
-export function parse_rgba(input) {
-    if (typeof input !== 'string') return { ...DEFAULT_RGBA };
-    const s = input.trim();
-
-    if (/^#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(s)) {
-        const hex = s.slice(1);
-        if (hex.length <= 4) {
-            const alpha = hex.length === 4 ? parseInt(hex[3] + hex[3], 16) / 255 : 1.0;
-            return {
-                red: clamp_byte(parseInt(hex[0] + hex[0], 16)),
-                green: clamp_byte(parseInt(hex[1] + hex[1], 16)),
-                blue: clamp_byte(parseInt(hex[2] + hex[2], 16)),
-                alpha: clamp_alpha(alpha),
-            };
+/**
+ * Disconnects all window and GSettings signals registered for a single stack tab entry `c`.
+ */
+export function disconnect_stack_tab(ext, c) {
+    const window = ext.windows.get(c.entity);
+    if (window) {
+        if (c.window_changed) {
+            window.meta.disconnect(c.window_changed);
+            c.window_changed = null;
         }
-        const alpha = hex.length === 8 ? parseInt(hex.slice(6, 8), 16) / 255 : 1.0;
-        return {
-            red: clamp_byte(parseInt(hex.slice(0, 2), 16)),
-            green: clamp_byte(parseInt(hex.slice(2, 4), 16)),
-            blue: clamp_byte(parseInt(hex.slice(4, 6), 16)),
-            alpha: clamp_alpha(alpha),
-        };
-    }
-
-    const num = '[-+]?(?:\\d+\\.?\\d*|\\.\\d+)(?:e[-+]?\\d+)?';
-    const match = s.match(new RegExp(`^rgba?\\(\\s*(${num})\\s*,\\s*(${num})\\s*,\\s*(${num})(?:\\s*,\\s*(${num}%?))?\\s*\\)$`,
-        'i'));
-    if (match) {
-        let alpha = 1.0;
-        if (match[4] !== undefined) {
-            const raw_a = match[4];
-            alpha = raw_a.endsWith('%') ? parseFloat(raw_a) / 100 : parseFloat(raw_a);
+        if (c.urgency_changed) {
+            window.meta.disconnect(c.urgency_changed);
+            c.urgency_changed = null;
         }
-        return {
-            red: clamp_byte(parseFloat(match[1])),
-            green: clamp_byte(parseFloat(match[2])),
-            blue: clamp_byte(parseFloat(match[3])),
-            alpha: clamp_alpha(alpha),
-        };
+        if (c.attention_changed) {
+            window.meta.disconnect(c.attention_changed);
+            c.attention_changed = null;
+        }
     }
-
-    return { ...DEFAULT_RGBA };
+    if (c.hint_signal && ext.settings && ext.settings.ext) {
+        ext.settings.ext.disconnect(c.hint_signal);
+        c.hint_signal = null;
+    }
 }
 
-export function format_rgba(rgba) {
-    const src = rgba && typeof rgba === 'object' ? rgba : DEFAULT_RGBA;
-    const r = clamp_byte(src.red);
-    const g = clamp_byte(src.green);
-    const b = clamp_byte(src.blue);
-    const a = clamp_alpha(src.alpha);
-    return `rgba(${r}, ${g}, ${b}, ${a})`;
+/**
+ * Constructs a clickable `St.Button` tab widget for `window` inside `stack` and binds
+ * title-change, urgency/attention, and hint-color update signals.
+ */
+export function create_stack_tab(stack, window, active_style) {
+    const ext = stack.ext;
+    const entity = window.entity;
+    const title_text = window.title() || window.name(ext) || 'Window';
+    const label = new St.Label({
+        text: title_text,
+        y_align: Clutter.ActorAlign.CENTER,
+    });
+    const button = new St.Button({
+        reactive: true,
+        can_focus: true,
+        track_hover: true,
+        x_expand: true,
+        style_class: 'kelp-tab',
+        style: active_style,
+        child: label,
+    });
+
+    const entry = {
+        active: true,
+        entity,
+        button,
+        signals: [],
+        window_changed: null,
+        urgency_changed: null,
+        attention_changed: null,
+        hint_signal: null,
+    };
+
+    entry.signals.push(
+        button.connect('clicked', () => {
+            stack.activate(entity);
+            const win = ext.windows.get(entity);
+            if (win) {
+                win.activate(ext, false);
+                ext.on_focused(win);
+            }
+        }),
+    );
+
+    entry.window_changed = window.meta.connect('notify::title', () => {
+        label.set_text(window.title() || window.name(ext) || 'Window');
+    });
+
+    const on_urgency = () => {
+        if (window.meta.demands_attention || window.meta.urgent) {
+            button.style_class = 'kelp-tab kelp-tab-urgent';
+            button.style = URGENT_TAB_STYLE;
+        } else if (entry.active) {
+            button.style_class = 'kelp-tab kelp-tab-active';
+            button.style = stack.active_style;
+        } else {
+            button.style_class = 'kelp-tab kelp-tab-inactive';
+            button.style = INACTIVE_TAB_STYLE;
+        }
+    };
+
+    entry.urgency_changed = window.meta.connect('notify::urgent', on_urgency);
+    entry.attention_changed = window.meta.connect('notify::demands-attention', on_urgency);
+
+    entry.hint_signal = ext.settings.ext.connect('changed::hint-color-rgba', () => {
+        stack.active_style = active_tab_style(ext);
+        if (entry.active) {
+            button.style = stack.active_style;
+        }
+    });
+
+    return entry;
 }
 
 export function is_dark_rgba(rgba) {
@@ -96,31 +134,4 @@ export function is_dark_rgba(rgba) {
 export function text_color_for_css(css_color) {
     const parsed = parse_rgba(css_color);
     return is_dark_rgba(parsed) ? '#ffffff' : '#000000';
-}
-
-export function sync_color_across_suite(css_color, ext_base_dir = null, backend = null) {
-    const normalized = format_rgba(parse_rgba(css_color));
-    const base_dir = ext_base_dir || GLib.build_filenamev([GLib.get_user_data_dir(), 'gnome-shell', 'extensions']);
-    const default_src = Gio.SettingsSchemaSource.get_default();
-    let updated = 0;
-    for (let i = 0; i < SUITE_COLOR_TARGETS.length; i += 1) {
-        const [uuid, schema_id, key] = SUITE_COLOR_TARGETS[i];
-        const schema_dir = GLib.build_filenamev([base_dir, uuid, 'schemas']);
-        const compiled = GLib.build_filenamev([schema_dir, 'gschemas.compiled']);
-        if (!GLib.file_test(compiled, GLib.FileTest.IS_REGULAR)) continue;
-        try {
-            const src = Gio.SettingsSchemaSource.new_from_directory(schema_dir, default_src, false);
-            const schema = src.lookup(schema_id, true);
-            if (!schema || !schema.has_key(key)) continue;
-            const gs = backend
-                ? new Gio.Settings({ settings_schema: schema, backend })
-                : new Gio.Settings({ settings_schema: schema });
-            if (gs.is_writable(key)) {
-                gs.set_string(key, normalized);
-                updated += 1;
-            }
-        } catch (_e) { /* skip unavailable extension schema */ }
-    }
-    Gio.Settings.sync();
-    return updated;
 }

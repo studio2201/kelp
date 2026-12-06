@@ -3,18 +3,18 @@
 
 import GLib from 'gi://GLib';
 import Gio from 'gi://Gio';
-import { SUITE_COLOR_TARGETS, sync_color_across_suite } from '../shell/ui/settings/color.js';
+import { SUITE_COLOR_TARGETS, sync_color_across_suite } from '../shell/ui/settings/prefs_pages.js';
 import { ExtensionSettings, TILING_MODES } from '../shell/ui/settings/gsettings.js';
 import { Config, DEFAULT_FLOAT_RULES, MAX_CONFIG_BYTES } from '../core/ui/settings/float_rules.js';
 import { BORDER_PRESETS } from '../shell/ui/settings/prefs_pages.js';
-import { GLibExecutor, MAX_EVENTS_PER_TICK, WakeupExecutor } from '../shell/engine/ecs/executor.js';
-import { Arena } from '../core/engine/ecs/arena.js';
+import { GLibExecutor, MAX_EVENTS_PER_TICK, WakeupExecutor } from '../core/engine/ecs/events.js';
+import { Arena } from '../core/engine/ecs/world.js';
 import * as Ecs from '../core/engine/ecs/world.js';
 import { Orientation, Rectangle } from '../core/engine/geom/rectangle.js';
 import { Fork } from '../core/engine/octopus/fork.js';
 import { Forest } from '../core/engine/octopus/forest.js';
 import { Node } from '../core/engine/octopus/node.js';
-import { cascade_otter_windows, is_full_work_area_rect, snap_otter_window } from '../core/engine/otter/otter_tiler.js';
+import { cascade_otter_windows, is_full_work_area_rect, snap_otter_window } from '../core/engine/tilers.js';
 import { SeahorseTiler } from '../core/engine/seahorse/seahorse_tiler.js';
 const DECODER = new TextDecoder('utf-8');
 const REPO_ROOT = Gio.File.new_for_uri(import.meta.url).get_parent().get_parent().get_path();
@@ -38,7 +38,7 @@ function verify_behavioral_suite() {
     GLib.mkdir_with_parents(suite_dir, 0o755);
     Gio.File.new_for_path(GLib.build_filenamev([tmp_dir,
         'gschemas.compiled'])).copy(Gio.File.new_for_path(suite_comp), Gio.FileCopyFlags.OVERWRITE, null, null);
-    assert(SUITE_COLOR_TARGETS.length === 6 &&
+    assert(SUITE_COLOR_TARGETS.length === 5 &&
         sync_color_across_suite('#6ad7e1',
         tmp_dir, mem_backend) === 1 && s.hint_color_rgba() === 'rgba(106, 215, 225, 1)', 'suite sync');
     s.set_hint_color_rgba('rgb(255,0,0)');
@@ -86,7 +86,9 @@ function verify_behavioral_suite() {
     const mk = (ent) => ({
         entity: ent,
             ws: [0,
-                0], rects: [], shown: true, actor_ok: true, dying: false, actor_exists() { return this.actor_ok && !this.dying; },
+                0],
+                    rects: [],
+                        shown: true, actor_ok: true, dying: false, actor_exists() { return this.actor_ok && !this.dying; },
         rect() { return this.rects[this.rects.length - 1] ?? new Rectangle([0, 0, 500, 500]); },
         meta: {
             minimized: false, in_destruction() { return w.windows.get(ent).dying; }, get_monitor: () => 0,
@@ -139,6 +141,32 @@ function verify_behavioral_suite() {
         g(e2).shown && g(e4).shown && g(e3).shown && f === g(e2), 'seahorse close left active slides right windows left');
     sh.destroy(fake_ext);
 
+    // The Seahorse delegators must forward ignore_focus and target_win to the
+    // engine. A delegator that assigns in argument position silently forces
+    // them to false/null: the window lands in the wrong column and the wrong
+    // window is resized.
+    const e6 = w.create_entity(), e7 = w.create_entity(), e8 = w.create_entity();
+    for (const ent of [e6, e7, e8]) { w.windows.insert(ent, mk(ent)); w.windows.get(ent).ws = [0, 5]; }
+    const h = (ent) => w.windows.get(ent);
+    const sh2 = new SeahorseTiler(w.register_storage());
+    sh2.auto_tile(fake_ext, h(e6), false); sh2.auto_tile(fake_ext, h(e7), false);
+    sh2._strip([0, 5]).active = 0;
+    sh2.auto_tile(fake_ext, h(e8), false);
+    assert(sh2._strip([0, 5]).cols[1] === e8 && sh2._strip([0, 5]).cols[2] === e7,
+        'seahorse ignore_focus=false inserts after the active column');
+    const sh3 = new SeahorseTiler(w.register_storage());
+    sh3.auto_tile(fake_ext, h(e6), false); sh3.auto_tile(fake_ext, h(e7), false);
+    sh3._strip([0, 5]).active = 0;
+    sh3.auto_tile(fake_ext, h(e8), true);
+    assert(sh3._strip([0, 5]).cols[1] === e7 && sh3._strip([0, 5]).cols[2] === e8,
+        'seahorse ignore_focus=true is forwarded to the engine');
+    f = h(e6);
+    assert(sh2.resize_column(fake_ext, 1, h(e8)) === true &&
+        sh2.ratios.get(sh2._entity_key(e8)) === 1.25 &&
+        !sh2.ratios.has(sh2._entity_key(e6)),
+        'seahorse resize_column resizes the given window, not the focused one');
+    for (const ent of [e6, e7, e8]) h(ent).meta.minimized = true;
+    f = g(e2);
     g(e1).floating_rect = new Rectangle([0, 0, 1000, 500]); g(e2).floating_rect = new Rectangle([2, 2, 996, 496]);
     w.delete_entity(e5); g(e4).meta.minimized = true; f = g(e2); g(e3).ws = [0,
         2]; sh.auto_tile(fake_ext, g(e3), false); sh.destroy(fake_ext);

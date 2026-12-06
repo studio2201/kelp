@@ -3,7 +3,7 @@
 
 import Meta from 'gi://Meta';
 import * as Ecs from '../../core/engine/ecs/world.js';
-import { cursor_rect } from '../../core/engine/geom/movement.js';
+import { cursor_rect } from '../../core/engine/geom/focus.js';
 import { NodeKind } from '../../core/engine/octopus/node.js';
 
 export function active_workspace() {

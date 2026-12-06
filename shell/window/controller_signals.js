@@ -4,12 +4,12 @@
 import GLib from 'gi://GLib';
 import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
-import { GrabOp, is_keyboard_op, is_move_op, is_resize_op } from '../../core/engine/geom/movement.js';
+import { GrabOp, is_keyboard_op, is_move_op, is_resize_op } from '../../core/engine/geom/focus.js';
 import { Orientation } from '../../core/engine/geom/rectangle.js';
-import { on_active_workspace } from '../../core/engine/geom/workspace.js';
+import { on_active_workspace } from '../../core/engine/geom/focus.js';
 import { NodeKind } from '../../core/engine/octopus/node.js';
 import { cursor_placement } from '../../core/engine/octopus/octopus_tiler.js';
-import { set_log_level } from '../../core/ui/settings/log.js';
+import { set_log_level } from '../../core/engine/ecs/events.js';
 import {
     attach_display_signals, load_theme, set_gap_inner, set_gap_outer,
     sync_accent_styles, update_display_configuration, update_scale,

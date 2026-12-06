@@ -3,7 +3,7 @@
 
 import * as Ecs from '../ecs/world.js';
 import { Ok, Err, ERR } from '../ecs/events.js';
-import * as log from '../../ui/settings/log.js';
+import * as log from '../../engine/ecs/events.js';
 import { Stack } from '../../../shell/ui/stack.js';
 import * as node from './node.js';
 import {
