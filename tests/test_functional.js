@@ -116,7 +116,7 @@ function make_tiler_env(w) {
 }
 function verify_seahorse_suite(env) {
     const { w, sh, fake_ext, g } = env;
-    const [e1, e2, e3, e4, e5] = env.e;
+    const [e1, e2, e3, e4, e5] = env.e, st = sh._strip([0, 0]);
     for (const ent of env.e) { w.windows.insert(ent, env.mk(ent)); w.monitors.insert(ent, [0, 0]); }
     env.f = g(e1);
     sh.auto_tile(fake_ext, g(e1), false); assert(g(e1).rect().width === 996, 'seahorse 1/1 full width');
@@ -128,16 +128,14 @@ function verify_seahorse_suite(env) {
     sh.auto_tile(fake_ext, g(e4), false);
     assert(!g(e1).shown && g(e2).shown && g(e3).shown && g(e4).shown && env.blocked_moves > 0
         && env.last_peeks?.left && !env.last_peeks?.right, 'seahorse 4th window');
-    env.f = g(e4); sh.focus_step(fake_ext,
-        -1, true); assert(env.f === g(e1) && sh._strip([0, 0]).scroll === 0, 'seahorse left peek jump');
-    env.f = g(e1); sh.focus_step(fake_ext,
-        1, true); assert(env.f === g(e4) && sh._strip([0, 0]).scroll === 1, 'seahorse right peek jump');
+    env.f = g(e4); sh.focus_step(fake_ext, -1, true); assert(env.f === g(e1) && st.scroll === 0, 'seahorse left peek jump');
+    env.f = g(e1); sh.focus_step(fake_ext, 1, true); assert(env.f === g(e4) && st.scroll === 1, 'seahorse right peek jump');
     sh.auto_tile(fake_ext, g(e5), false); env.f = g(e5); g(e3).dying = true; sh.on_focused(fake_ext, g(e5));
-    assert(sh._strip([0, 0]).scroll === 1 && g(e2).shown && g(e4).shown && g(e5).shown && env.f === g(e5)
-        && sh._strip([0, 0]).active === 3, 'seahorse non-active close');
+    assert(st.scroll === 1 && g(e2).shown && g(e4).shown && g(e5).shown && env.f === g(e5)
+        && st.active === 3, 'seahorse non-active close');
     sh.detach_window(fake_ext, e5, true); g(e3).dying = false; sh.auto_tile(fake_ext, g(e3), true);
     env.f = g(e2); sh.focus_step(fake_ext, -1); sh.detach_window(fake_ext, e1, true);
-    assert(sh._strip([0, 0]).cols[0] === e2 && g(e2).shown && g(e4).shown && g(e3).shown && env.f === g(e2),
+    assert(st.cols[0] === e2 && g(e2).shown && g(e4).shown && g(e3).shown && env.f === g(e2),
         'seahorse close left active slides right windows left');
     sh.destroy(fake_ext);
 }
@@ -238,8 +236,9 @@ function verify_seahorse_regressions() {
     const one = new SeahorseTiler(w.register_storage()); one.auto_tile(fake_ext, g(e4));
     one.toggle_orientation(fake_ext, g(e4));
     assert(one.full_width.has(one._entity_key(e4)) && g(e4).rect().width === 996, 'a lone column takes the whole work area');
-    const [, bytes] = GLib.file_get_contents(GLib.build_filenamev([REPO_ROOT, 'shell', 'window', 'controller_workspace.js']));
-    assert(!new TextDecoder('utf-8').decode(bytes).includes('focus_step('), 'the Seahorse focus goes through the core policy');
+    const read = (rel) => new TextDecoder('utf-8').decode(GLib.file_get_contents(GLib.build_filenamev([REPO_ROOT, rel]))[1]);
+    const cw = read('shell/window/controller_workspace.js'), mt = read('shell/engine/modal/modal_tiler.js');
+    assert(!cw.includes('focus_step(') && mt.includes('resolve_target('), 'the Seahorse focus and move go through the core');
 }
 function verify_behavioral_suite() {
     verify_settings_suite();
