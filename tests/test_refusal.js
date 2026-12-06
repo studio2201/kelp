@@ -138,9 +138,7 @@ function verify_boundaries_and_invariants() {
 function verify_installed_layout() {
     const dist = GLib.build_filenamev([REPO_ROOT, 'dist']);
     if (!Gio.File.new_for_path(dist).query_exists(null)) return;
-    // Relative imports: `from './x.js'` and `import('./x.js')`. The quotes and
-    // the parenthesis are escaped so that the brackets of the pattern stay balanced.
-    const pattern = /(?:from|import\x28)\s*[\u0027\u0022](\.[^\u0027\u0022]+)[\u0027\u0022]/g;
+    const pattern = /(?:from|import\()\s*['"](\.[^'"]+)['"]/g;
     const stack = [dist];
     while (stack.length > 0) {
         const dir = stack.pop();
