@@ -65,7 +65,8 @@ function build_tiling_page(ext_settings, settings, signals) {
         settings.smart_gaps(), (v) => settings.set_smart_gaps(v));
     const [sn_row, sn_sw] = make_switch_row('Snap to Grid', 'Snap floating windows to grid in adjustment mode',
         settings.snap_to_grid(), (v) => settings.set_snap_to_grid(v));
-    const [st_row, st_sw] = make_switch_row('Mouse-Driven Stacking', 'Allow dropping a window onto a stack header with the mouse',
+    const [st_row,
+        st_sw] = make_switch_row('Mouse-Driven Stacking', 'Allow dropping a window onto a stack header with the mouse',
         settings.stacking_with_mouse(), (v) => settings.set_stacking_with_mouse(v));
     const [sk_row, sk_sw] = make_switch_row('Include Minimize-to-Tray Windows', 'Tile windows that set the skip-taskbar hint',
         settings.show_skip_taskbar(), (v) => settings.set_show_skip_taskbar(v));
@@ -80,13 +81,16 @@ function build_tiling_page(ext_settings, settings, signals) {
     });
     const [ffm_row, ffm_sw] = make_switch_row('Focus Follows Mouse', 'Focus windows automatically when the pointer enters them',
         settings.focus_follows_mouse(), (v) => settings.set_focus_follows_mouse(v));
-    const [mcf_row, mcf_sw] = make_switch_row('Pointer Follows Active Window', 'Warp cursor into the newly focused window on keyboard navigation',
+    const [mcf_row,
+        mcf_sw] = make_switch_row('Pointer Follows Active Window',
+            'Warp cursor into the newly focused window on keyboard navigation',
         settings.mouse_cursor_follows_active_window(), (v) => settings.set_mouse_cursor_follows_active_window(v));
     const focus_positions = [
         FocusPosition.TopLeft, FocusPosition.TopRight,
         FocusPosition.BottomLeft, FocusPosition.BottomRight, FocusPosition.Center,
     ];
-    const [fl_row, fl_combo] = make_combo_row('Focus Cursor Position', 'Target anchor when warping pointer to the active window',
+    const [fl_row,
+        fl_combo] = make_combo_row('Focus Cursor Position', 'Target anchor when warping pointer to the active window',
         focus_positions, settings.mouse_cursor_focus_location(),
         (idx) => { if (idx >= 0) settings.set_mouse_cursor_focus_location(idx); });
     const [ll_row, ll_combo] = make_combo_row('Diagnostic Log Level', 'Verbosity for journalctl / GNOME Shell logs',
@@ -127,7 +131,8 @@ function build_tiling_page(ext_settings, settings, signals) {
         'mouse-cursor-follows-active-window', 'mouse-cursor-focus-location', 'log-level',
     ];
     for (const k of t_keys) {
-        if (ext_settings.settings_schema?.has_key(k)) signals.push([ext_settings, ext_settings.connect(`changed::${k}`, sync_tiling)]);
+        if (ext_settings.settings_schema?.has_key(k)) signals.push([ext_settings,
+            ext_settings.connect(`changed::${k}`, sync_tiling)]);
     }
     return page;
 }
@@ -185,7 +190,8 @@ function build_appearance_page(ext_settings, settings, signals) {
     border_group.add(sync_row);
 
     const [size_row, size_spin] = make_spin_row('Border Width (px)',
-        'Thickness of the active focus border (1–16 px)', settings.active_hint_size(), 1, 16, 1, (v) => settings.set_active_hint_size(v));
+        'Thickness of the active focus border (1–16 px)',
+            settings.active_hint_size(), 1, 16, 1, (v) => settings.set_active_hint_size(v));
     const [rad_row, rad_spin] = make_spin_row('Border Corner Radius (px)',
         'Corner rounding of the active border (0–32 px)', settings.active_hint_border_radius(), 0, 32, 1,
         (v) => settings.set_active_hint_border_radius(v));
@@ -220,8 +226,10 @@ function build_appearance_page(ext_settings, settings, signals) {
         const target_idx = next_idx >= 0 ? next_idx : BORDER_PRESETS.length;
         if (preset_combo.get_active() !== target_idx) preset_combo.set_active(target_idx);
     };
-    for (const k of ['active-hint', 'active-hint-size', 'active-hint-border-radius', 'gap-inner', 'gap-outer', 'hint-color-rgba']) {
-        if (ext_settings.settings_schema?.has_key(k)) signals.push([ext_settings, ext_settings.connect(`changed::${k}`, sync_ui)]);
+    for (const k of ['active-hint',
+        'active-hint-size', 'active-hint-border-radius', 'gap-inner', 'gap-outer', 'hint-color-rgba']) {
+        if (ext_settings.settings_schema?.has_key(k)) signals.push([ext_settings,
+            ext_settings.connect(`changed::${k}`, sync_ui)]);
     }
     return page;
 }

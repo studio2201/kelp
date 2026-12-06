@@ -22,7 +22,8 @@ export function cascade_otter_windows(ext, focused = ext.focus_window?.()) {
     const groups = new Map();
     for (const [, win] of ext.windows.iter()) {
         if (!win.is_tilable(ext) || win.meta?.minimized) continue;
-        const [mon, ws] = ext.workspace_id ? ext.workspace_id(win) : [win.meta?.get_monitor?.() ?? 0, win.workspace_id?.() ?? 0];
+        const [mon,
+            ws] = ext.workspace_id ? ext.workspace_id(win) : [win.meta?.get_monitor?.() ?? 0, win.workspace_id?.() ?? 0];
         const key = `${mon}:${ws}`;
         if (!groups.has(key)) groups.set(key, []);
         groups.get(key).push(win);

@@ -31,7 +31,8 @@ export class Fork {
 
     area_of_left(ext) {
         const len = Math.max(1, this.length_left - ext.gap_inner_half);
-        return new Rect.Rectangle(this.is_horizontal() ? [this.area.x, this.area.y, len, this.area.height] : [this.area.x, this.area.y, this.area.width, len]);
+        return new Rect.Rectangle(this.is_horizontal() ? [this.area.x,
+            this.area.y, len, this.area.height] : [this.area.x, this.area.y, this.area.width, len]);
     }
 
     area_of_right(ext) {

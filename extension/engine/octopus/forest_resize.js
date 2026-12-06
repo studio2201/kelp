@@ -210,13 +210,15 @@ export function resize_fork_in_forest(forest, ext, child_e, crect, mov, shrunk) 
         is_left = child.left.is_fork(child_e);
         if (child.area.contains(crect)) {
             if ((mov & UP) !== 0) {
-                if (shrunk ? child.area.y + child.area.height > src_node.area.y + src_node.area.height : !child.is_horizontal() || !is_left)
+                if (shrunk ? child.area.y + child.area.height > src_node.area.y + src_node.area.height : !child.is_horizontal() ||
+                    !is_left)
                     break;
             } else if ((mov & DOWN) !== 0) {
                 if (shrunk ? child.area.y < src_node.area.y : child.is_horizontal() || is_left)
                     break;
             } else if ((mov & LEFT) !== 0) {
-                if (shrunk ? child.area.x + child.area.width > src_node.area.x + src_node.area.width : !child.is_horizontal() || !is_left)
+                if (shrunk ? child.area.x + child.area.width > src_node.area.x + src_node.area.width : !child.is_horizontal() ||
+                    !is_left)
                     break;
             } else if ((mov & RIGHT) !== 0) {
                 if (shrunk ? child.area.x < src_node.area.x : !child.is_horizontal() || is_left)
