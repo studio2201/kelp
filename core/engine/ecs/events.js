@@ -3,7 +3,7 @@
 
 import GLib from 'gi://GLib';
 
-export const OK = 1;
+const OK = 1;
 export const ERR = 2;
 const MAX_ERROR_CHAIN_DEPTH = 32;
 
@@ -15,7 +15,7 @@ export function Err(value) {
     return { kind: ERR, value };
 }
 
-export class Error {
+class Error {
     constructor(reason) {
         this.cause = null;
         this.reason = reason;
@@ -57,7 +57,7 @@ export const GlobalEvent = Object.freeze({
     WindowCreate: 6,
 });
 
-export const WindowEvent = Object.freeze({
+const WindowEvent = Object.freeze({
     Size: 0,
     Workspace: 1,
     Minimize: 2,
@@ -71,11 +71,11 @@ export const ExtEvent = Object.freeze({
     Global: (event) => ({ tag: 4, kind: event, event }),
 });
 
-export function global(event) {
+function global(event) {
     return ExtEvent.Global(event);
 }
 
-export function window_event(window, event) {
+function window_event(window, event) {
     return { tag: 2, window, kind: { tag: 2, event } };
 }
 
@@ -103,7 +103,7 @@ export function set_log_level(level) {
 /**
  * Returns the active runtime log severity threshold.
  */
-export function get_log_level() {
+function get_log_level() {
     return current_log_level;
 }
 
@@ -117,7 +117,7 @@ export function warn(text) {
     }
 }
 
-export function info(text) {
+function info(text) {
     if (current_log_level >= LOG_LEVELS.INFO) {
         console.log(`[Kelp] [INFO] ${text}`);
     }

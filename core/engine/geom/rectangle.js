@@ -14,7 +14,7 @@ export const Side = Object.freeze({
     CENTER: 4,
 });
 
-export function orientation_as_str(value) {
+function orientation_as_str(value) {
     return value === Orientation.HORIZONTAL ? 'Orientation::Horizontal' : 'Orientation::Vertical';
 }
 
@@ -125,7 +125,7 @@ export class Rectangle {
 
 // The anchor point of a rectangle on one of its sides: the centre, or the
 // midpoint of the named edge. `Side` names the edge.
-export function point_at(rect, side) {
+function point_at(rect, side) {
     const cx = rect.x + rect.width / 2;
     const cy = rect.y + rect.height / 2;
     if (side === Side.LEFT) return [rect.x, cy];
@@ -135,15 +135,15 @@ export function point_at(rect, side) {
     return [cx, cy];
 }
 
-export function distance([ax, ay], [bx, by]) {
+function distance([ax, ay], [bx, by]) {
     return Math.hypot(bx - ax, by - ay);
 }
 
-export function directional_distance(a, b, side_a, side_b) {
+function directional_distance(a, b, side_a, side_b) {
     return distance(point_at(a, side_a), point_at(b, side_b));
 }
 
-export function window_distance(win_a, win_b) {
+function window_distance(win_a, win_b) {
     return directional_distance(win_a.get_frame_rect(), win_b.get_frame_rect(), Side.CENTER, Side.CENTER);
 }
 

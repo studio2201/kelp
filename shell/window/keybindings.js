@@ -84,7 +84,7 @@ export class Keybindings {
     }
 }
 
-export function ordered_tilable_windows(ext, target = null, focused = ext.focus_window()) {
+function ordered_tilable_windows(ext, target = null, focused = ext.focus_window()) {
     const order = [];
     if (ext.auto_tiler?.is_seahorse) {
         const seen = new Set();

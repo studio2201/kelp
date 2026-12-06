@@ -8,7 +8,7 @@ import * as ModalDialog from 'resource:///org/gnome/shell/ui/modalDialog.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import { DEFAULT_RULES } from '../../core/ui/settings/float_rules.js';
 
-export const SelectWindowDialog = GObject.registerClass(
+const SelectWindowDialog = GObject.registerClass(
     class SelectWindowDialog extends ModalDialog.ModalDialog {
         _init(select_cb, cancel_cb) {
             super._init({
@@ -45,7 +45,7 @@ export const SelectWindowDialog = GObject.registerClass(
     },
 );
 
-export const OverviewDialog = GObject.registerClass(
+const OverviewDialog = GObject.registerClass(
     class OverviewDialog extends ModalDialog.ModalDialog {
         _init(add_rule, remove_rule, toggle_rule, config, cancel_cb) {
             super._init({

@@ -5,11 +5,8 @@ import Gio from 'gi://Gio';
 import St from 'gi://St';
 import { ExtEvent } from '../../core/engine/ecs/events.js';
 import { Rectangle } from '../../core/engine/geom/rectangle.js';
-import { cascade_otter_windows, snap_otter_window } from '../../core/engine/tilers.js';
 import { parse_rgba } from '../ui/settings/gsettings.js';
 import * as log from '../../core/engine/ecs/events.js';
-
-export { cascade_otter_windows, snap_otter_window };
 
 export function sync_accent_styles(ext) {
     if (ext.settings?.is_high_contrast?.()) {

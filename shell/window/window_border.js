@@ -40,7 +40,7 @@ export function focused_dialog_panel() {
     return layout;
 }
 
-export function dialog_has_focus() {
+function dialog_has_focus() {
     return focused_dialog_panel() !== null;
 }
 

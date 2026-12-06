@@ -7,11 +7,9 @@ import * as log from '../../engine/ecs/events.js';
 import { Stack } from '../../../shell/ui/stack.js';
 import * as node from './node.js';
 import {
-    attach_swap, on_drop, place_or_stack, cursor_placement,
+    attach_swap, on_drop, place_or_stack,
     toggle_floating_window, unstack_window,
 } from './octopus_drop.js';
-
-export { cursor_placement };
 
 function clamp_toplevel_rect(ext, monitor, smart_gaps) {
     const rect = ext.monitor_work_area(monitor);
@@ -253,4 +251,3 @@ export class OctopusTiler {
         return Ok(void 0);
     }
 }
-export { OctopusTiler as AutoTiler };

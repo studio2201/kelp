@@ -6,7 +6,7 @@ import * as geom from '../geom/rectangle.js';
 import { Direction } from '../../../shell/engine/modal/modal_tiler.js';
 import * as node from './node.js';
 
-export function cursor_placement(ext, area, cursor) {
+function cursor_placement(ext, area, cursor) {
     const { LEFT, RIGHT, TOP, BOTTOM } = geom.Side;
     const { HORIZONTAL, VERTICAL } = geom.Orientation;
     const [, side] = geom.nearest_side(ext, [cursor.x, cursor.y], area);
