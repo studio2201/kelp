@@ -18,6 +18,7 @@ import { cascade_otter_windows, is_full_work_area_rect, ordered_tilable_windows,
 import { SeahorseTiler, focus_in_strip, resolve_target } from '../core/engine/seahorse/seahorse_tiler.js';
 const REPO_ROOT = Gio.File.new_for_uri(import.meta.url).get_parent().get_parent().get_path();
 function assert(cond, msg) { if (!cond) throw new Error(`Verification failed: ${msg}`); }
+const read = (rel) => new TextDecoder('utf-8').decode(GLib.file_get_contents(GLib.build_filenamev([REPO_ROOT, rel]))[1]);
 function verify_settings_suite() {
     const tmp_dir = GLib.dir_make_tmp('kelp-verify-XXXXXX'), schema_xml = 'org.gnome.shell.extensions.kelp.gschema.xml';
     const dst_xml = Gio.File.new_for_path(GLib.build_filenamev([tmp_dir, schema_xml]));
@@ -226,15 +227,24 @@ function verify_seahorse_regressions() {
     const one = new SeahorseTiler(w.register_storage()); one.auto_tile(fake_ext, g(e4));
     one.toggle_orientation(fake_ext, g(e4));
     assert(one.full_width.has(one._entity_key(e4)) && g(e4).rect().width === 996, 'a lone column takes the whole work area');
-    const read = (rel) => new TextDecoder('utf-8').decode(GLib.file_get_contents(GLib.build_filenamev([REPO_ROOT, rel]))[1]);
     const cw = read('shell/window/controller_workspace.js'), mt = read('shell/engine/modal/modal_tiler.js');
     assert(!cw.includes('focus_step(') && mt.includes('resolve_target('), 'the Seahorse focus and move go through the core');
+}
+function verify_wm_overrides() {
+    const kb = read('shell/window/keybindings.js');
+    assert(kb.includes("'maximize': ['<Super>Up']") && kb.includes("'unmaximize': ['<Super>Down']") &&
+        kb.includes("'minimize': ['<Super>h']") && kb.includes("'move-to-monitor-left': ['<Super><Shift>Left']"),
+        'the stock accelerators kelp claims are the ones listed');
+    const apply_at = kb.indexOf('this.wm.apply()'), enable_at = kb.indexOf('this.enable(this.global)');
+    assert(apply_at !== -1 && enable_at !== -1 && apply_at < enable_at, 'the stock accelerators go before ours');
+    assert(kb.includes('if (!keybindings) this.wm.restore();'), 'the stock accelerators come back when kelp stops');
 }
 function verify_behavioral_suite() {
     verify_settings_suite(); const w = new Ecs.World();
     verify_fork_suite(w); const env = make_tiler_env(w);
     verify_seahorse_suite(env); verify_seahorse_delegators(env);
-    verify_seahorse_regressions(); verify_octopus_suite(env);
+    verify_seahorse_regressions();
+    verify_wm_overrides(); verify_octopus_suite(env);
     verify_events_suite();
 }
 await verify_behavioral_suite();

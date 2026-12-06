@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // WM keybinding manager registering and removing GNOME Shell shortcuts, plus the tiling-mode switch.
 
+import Gio from 'gi://Gio';
 import Meta from 'gi://Meta';
 import Shell from 'gi://Shell';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
@@ -9,10 +10,76 @@ import { cascade_otter_windows, is_on_active_workspace, ordered_tilable_windows 
 import * as log from '../../core/engine/ecs/events.js';
 import { set_edge_tiling } from '../../shell/window/controller_display.js';
 
+const WM_SCHEMA = 'org.gnome.desktop.wm.keybindings';
+// Mutter keeps exactly one binding per (keycode, modifier) and the winner is
+// decided by hash-table order, so a stock accelerator that shares one with a
+// kelp binding can win or lose at random - and it can change on any rebuild.
+// These are the stock accelerators kelp claims for itself.
+const CLAIMED = Object.freeze({
+    'maximize': ['<Super>Up'],
+    'unmaximize': ['<Super>Down'],
+    'minimize': ['<Super>h'],
+    'move-to-monitor-left': ['<Super><Shift>Left'],
+    'move-to-monitor-right': ['<Super><Shift>Right'],
+    'move-to-monitor-up': ['<Super><Shift>Up'],
+    'move-to-monitor-down': ['<Super><Shift>Down'],
+});
+const SNAPSHOT_KEY = 'wm-overrides';
+
+function same_accels(a, b) {
+    return a.length === b.length && a.every((v, i) => v === b[i]);
+}
+
+// The stock accelerators are Mutter builtins: they cannot be removed through
+// Main.wm.removeKeybinding and there is no priority to outrank them with. The
+// only way to take an accelerator away from Mutter is to clear it in the
+// GSettings key, and to write the original back when kelp is disabled.
+export class WmOverrides {
+    constructor(settings) { this.settings = settings; this.originals = null; this.wm = null; }
+
+    _settings() {
+        if (!this.wm) this.wm = new Gio.Settings({ schema_id: WM_SCHEMA });
+        return this.wm;
+    }
+
+    _snapshot() {
+        try { return JSON.parse(this.settings.get_string(SNAPSHOT_KEY) || '{}'); }
+        catch (err) { log.warn(`[kelp] the wm override snapshot is unreadable: ${err}`); return {}; }
+    }
+
+    apply() {
+        const wm = this._settings(), snapshot = this._snapshot(), originals = {};
+        for (const [key, claimed] of Object.entries(CLAIMED)) {
+            const live = wm.get_strv(key), prior = snapshot[key];
+            const priorOverride = prior ? prior.filter((accel) => !claimed.includes(accel)) : null;
+            // A snapshot left by a session that died keeps the original alive; if
+            // the live value is no longer our override, the user changed it.
+            const original = priorOverride && same_accels(live, priorOverride) ? prior : live;
+            originals[key] = original;
+            const next = original.filter((accel) => !claimed.includes(accel));
+            // Writing the same value rebuilds Mutter's whole binding table.
+            if (!same_accels(live, next)) wm.set_strv(key, next);
+        }
+        this.originals = originals;
+        this.settings.set_string(SNAPSHOT_KEY, JSON.stringify(originals));
+        log.debug(`[kelp] the stock accelerators ${Object.keys(originals).join(',')} are suppressed`);
+    }
+
+    restore() {
+        if (!this.originals) return;
+        const wm = this._settings();
+        for (const [key, value] of Object.entries(this.originals)) wm.set_strv(key, value);
+        this.settings.set_string(SNAPSHOT_KEY, '{}');
+        this.originals = null;
+        log.debug('[kelp] the stock accelerators are restored');
+    }
+}
+
 export class Keybindings {
     constructor(ext) {
         this.ext = ext;
         this.active_bindings = new Set();
+        this.wm = new WmOverrides(ext.settings.ext);
         this.global = {
             'tile-enter': () => ext.tiler.enter(ext),
         };
@@ -47,11 +114,14 @@ export class Keybindings {
 
     sync(ext) {
         if (ext.settings.enable_shortcuts()) {
+            // The stock accelerators go first, so ours own them outright.
+            this.wm.apply();
             this.enable(this.global);
             if (!ext.tiler?.window) this.enable(this.window);
         } else {
             this.disable(this.global);
             this.disable(this.window);
+            this.wm.restore();
         }
         return this;
     }
@@ -81,6 +151,9 @@ export class Keybindings {
                 this.active_bindings.delete(name);
             }
         }
+        // Only the call that drops every binding restores the stock ones: the
+        // management mode swaps its own set in and out while kelp stays on.
+        if (!keybindings) this.wm.restore();
         return this;
     }
 }
