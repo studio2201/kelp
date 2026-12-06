@@ -10,8 +10,6 @@ import {
     resize_auto, locate_monitor, accept_tile,
 } from './modal_actions.js';
 
-export { locate_monitor };
-
 export const Direction = Object.freeze({ Left: 0, Up: 1, Right: 2, Down: 3 });
 
 export class ModalTiler {
@@ -220,8 +218,6 @@ export class ModalTiler {
         this.swap_window = null;
     }
 }
-
-export { ModalTiler as Tiler };
 
 function monitor_rect(monitor, columns, rows) {
     let tile_width = Math.max(1, Math.floor(monitor.width / Math.max(1, columns)));

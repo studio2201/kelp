@@ -3,16 +3,16 @@
 
 
 
-export const Tiled = 0;
+const Tiled = 0;
 export const Floating = 1;
-export const Blocked = 2;
+const Blocked = 2;
 export const ForceTile = 3;
 
 export function entity_eq(a, b) {
     return Boolean(a && b && a[0] === b[0] && a[1] === b[1]);
 }
 
-export function entity_new(pos, gen) {
+function entity_new(pos, gen) {
     return [pos, gen];
 }
 
@@ -21,7 +21,7 @@ function swap_remove(array, index) {
     return array.pop();
 }
 
-export class Storage {
+class Storage {
     constructor() {
         this.store = [];
     }

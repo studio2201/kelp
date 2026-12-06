@@ -93,7 +93,7 @@ function detach_right_branch(forest, ext, fork_entity, fork, parent, window) {
     return [null, false];
 }
 
-export function reassign_sibling(forest, sibling, parent) {
+function reassign_sibling(forest, sibling, parent) {
     if (sibling.inner.kind === Node.NodeKind.FORK) {
         forest.parents.insert(sibling.inner.entity, parent);
     } else if (sibling.inner.kind === Node.NodeKind.WINDOW) {
@@ -103,7 +103,7 @@ export function reassign_sibling(forest, sibling, parent) {
     }
 }
 
-export function reassign_child_to_parent(forest, child_entity, parent_entity, branch) {
+function reassign_child_to_parent(forest, child_entity, parent_entity, branch) {
     const parent = forest.forks.get(parent_entity);
     if (parent) {
         if (parent.left.is_fork(child_entity)) parent.left = branch;
@@ -127,7 +127,7 @@ export function reassign_to_parent(forest, child, reassign) {
     }
 }
 
-export function reassign_children_to_parent(forest, parent_entity, child_entity, p_fork) {
+function reassign_children_to_parent(forest, parent_entity, child_entity, p_fork) {
     const c_fork = forest.forks.get(child_entity);
     if (c_fork) {
         p_fork.left = c_fork.left;
@@ -143,7 +143,7 @@ export function reassign_children_to_parent(forest, parent_entity, child_entity,
     }
 }
 
-export function remove_from_stack(forest, ext, stack, window, on_last) {
+function remove_from_stack(forest, ext, stack, window, on_last) {
     if (stack.entities.length === 1) {
         forest.stacks.remove(stack.idx)?.destroy();
         on_last();

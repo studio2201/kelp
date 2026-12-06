@@ -4,8 +4,6 @@
 import * as Ecs from '../ecs/world.js';
 import { auto_tile, _sync_scroll, arrange_strip, resize_column, PEEK_WIDTH } from '../tilers.js';
 
-export { PEEK_WIDTH } from '../tilers.js';
-
 export class SeahorseTiler {
     auto_tile(ext, win, ignore_focus = false) { return auto_tile(this, ext, win, ignore_focus); }
     _sync_scroll(strip) { return _sync_scroll(this, strip); }

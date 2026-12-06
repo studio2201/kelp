@@ -120,7 +120,7 @@ export const Movement = Object.freeze({
 
 // Classifies a rectangle delta (`from` -> `change`) into directional grow/shrink bitflags
 // so the BSP tree knows which fork boundary was dragged by the user.
-export function calculate(from, change) {
+function calculate(from, change) {
     const xpos = from.x === change.x;
     const ypos = from.y === change.y;
     if (xpos && ypos) {
@@ -176,7 +176,7 @@ export function is_move_op(op) {
     return !is_resize_op(op);
 }
 
-export function current_monitor() {
+function current_monitor() {
     return Rectangle.from_meta(
         global.display.get_monitor_geometry(global.display.get_current_monitor())
     );

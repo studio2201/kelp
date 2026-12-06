@@ -21,7 +21,7 @@ export function cancel_drag_signal(ext) {
     ext.grab_op = null;
 }
 
-export function on_grab_start(ext, meta_win, op) {
+function on_grab_start(ext, meta_win, op) {
     const win = ext.get_window(meta_win);
     if (!win) return;
     win.grab = true;
@@ -54,7 +54,7 @@ export function on_grab_start(ext, meta_win, op) {
     GLib.Source.set_name_by_id(ext.drag_signal, '[kelp] drag-overlay-preview');
 }
 
-export function on_grab_end(ext, meta_win, op) {
+function on_grab_end(ext, meta_win, op) {
     cancel_drag_signal(ext);
     ext.overlay.visible = false;
 

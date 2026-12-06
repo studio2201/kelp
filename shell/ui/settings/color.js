@@ -7,7 +7,7 @@ import { parse_rgba } from './gsettings.js';
 
 
 export const INACTIVE_TAB_STYLE = null;
-export const URGENT_TAB_STYLE = 'background: #712600; color: white;';
+const URGENT_TAB_STYLE = 'background: #712600; color: white;';
 
 /**
  * Computes the inline CSS style for the active stack tab from the user's configured
@@ -118,7 +118,7 @@ export function create_stack_tab(stack, window, active_style) {
     return entry;
 }
 
-export function is_dark_rgba(rgba) {
+function is_dark_rgba(rgba) {
     const src = rgba && typeof rgba === 'object' ? rgba : DEFAULT_RGBA;
     const to_linear = (channel) => {
         const c = clamp_byte(channel) / 255;
@@ -131,7 +131,7 @@ export function is_dark_rgba(rgba) {
     return luminance <= 0.179;
 }
 
-export function text_color_for_css(css_color) {
+function text_color_for_css(css_color) {
     const parsed = parse_rgba(css_color);
     return is_dark_rgba(parsed) ? '#ffffff' : '#000000';
 }

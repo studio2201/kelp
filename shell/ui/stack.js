@@ -10,7 +10,7 @@ import {
     disconnect_stack_tab,
 } from './settings/color.js';
 
-export const TAB_HEIGHT = 24;
+const TAB_HEIGHT = 24;
 
 export class Stack {
     constructor(ext, active_entity, workspace, monitor = 0) {

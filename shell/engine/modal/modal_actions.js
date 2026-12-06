@@ -11,7 +11,7 @@ import { ShellWindow } from '../../window/shell_window.js';
 import * as Node from '../../../core/engine/octopus/node.js';
 import { Direction } from './modal_tiler.js';
 
-export function unstack_from_fork(ext, stack, focused, fork, left, right, is_left) {
+function unstack_from_fork(ext, stack, focused, fork, left, right, is_left) {
     if (!ext.auto_tiler) return null;
     const forest = ext.auto_tiler.forest;
     const new_fork = forest.create_fork(left, right, fork.area, fork.workspace, fork.monitor);
