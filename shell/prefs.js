@@ -85,7 +85,7 @@ function build_tiling_page(ext_settings, settings, signals) {
     const [mcf_row,
         mcf_sw] = make_switch_row('Pointer Follows Active Window',
             'Warp cursor into the newly focused window on keyboard navigation',
-        settings.mouse_cursor_follows_active_window(), (v) => settings.set_mouse_cursor_follows_active_window(v));
+        settings.mouse_cursor_follow(), (v) => settings.set_mouse_cursor_follow(v));
     const focus_positions = [FocusPosition.TopLeft, FocusPosition.TopRight,
         FocusPosition.BottomLeft, FocusPosition.BottomRight, FocusPosition.Center];
     const [fl_row,
@@ -120,7 +120,7 @@ function build_tiling_page(ext_settings, settings, signals) {
         if (sk_sw.active !== settings.show_skip_taskbar()) sk_sw.active = settings.show_skip_taskbar();
         if (mw_spin.get_value_as_int() !== settings.max_window_width()) mw_spin.set_value(settings.max_window_width());
         if (ffm_sw.active !== settings.focus_follows_mouse()) ffm_sw.active = settings.focus_follows_mouse();
-        const follow_cursor = settings.mouse_cursor_follows_active_window();
+        const follow_cursor = settings.mouse_cursor_follow();
         if (mcf_sw.active !== follow_cursor) mcf_sw.active = follow_cursor;
         const focus_at = settings.mouse_cursor_focus_location();
         if (fl_combo.get_active() !== focus_at) fl_combo.set_active(focus_at);
@@ -128,7 +128,7 @@ function build_tiling_page(ext_settings, settings, signals) {
     };
     const t_keys = [
         'tiling-mode', 'tile-by-default', 'enable-shortcuts', 'smart-gaps', 'snap-to-grid', 'stacking-with-mouse',
-        'show-skip-taskbar', 'max-window-width', 'mouse-cursor-follows-active-window',
+        'show-skip-taskbar', 'max-window-width', 'mouse-cursor-follow',
         'mouse-cursor-focus-location', 'log-level'];
     for (const k of t_keys) {
         if (ext_settings.settings_schema?.has_key(k)) signals.push([ext_settings,

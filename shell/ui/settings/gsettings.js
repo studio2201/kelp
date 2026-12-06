@@ -18,7 +18,7 @@ export function settings_new_schema(schema) {
     return source.lookup(schema, true) ? new Gio.Settings({ schema_id: schema }) : null;
 }
 
-const BOOL_KEYS = Object.freeze(['active-hint', 'enable-shortcuts', 'mouse-cursor-follows-active-window',
+const BOOL_KEYS = Object.freeze(['active-hint', 'enable-shortcuts', 'mouse-cursor-follow',
     'show-skip-taskbar', 'show-title', 'smart-gaps', 'snap-to-grid', 'stacking-with-mouse']);
 
 const UINT_KEYS = Object.freeze(['active-hint-border-radius', 'column-size', 'gap-inner', 'gap-outer',
@@ -174,7 +174,7 @@ export class ExtensionSettings {
         this.set_stacking_with_mouse(true);
         this.set_show_skip_taskbar(true);
         this.set_max_window_width(0);
-        this.set_mouse_cursor_follows_active_window(false);
+        this.set_mouse_cursor_follow(false);
         this.set_mouse_cursor_focus_location(0);
         this.set_log_level(0);
         this.set_active_hint(true);
