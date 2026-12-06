@@ -95,7 +95,7 @@ export function build_shortcuts_page() {
     return page;
 }
 
-export function build_about_page(version_name = 'v2.3.1') {
+export function build_about_page(version_name = 'v2.5.0') {
     const page = new Adw.PreferencesPage({
         title: 'About & Support',
         icon_name: 'help-about-symbolic',
