@@ -93,19 +93,24 @@ export class WmOverrides {
 
     apply() {
         const snapshot = this._snapshot(), originals = {}, pending = [];
+        // The snapshot keeps every accelerator we took away: a key this pass
+        // does not touch is still ours to put back, one the user changed is
+        // theirs and must survive.
+        for (const [id, values] of Object.entries(snapshot)) originals[id] = { ...values };
         for (const [id, keys] of Object.entries(CLAIMED)) {
             const settings = this._schema(id);
             if (!settings) continue;
             for (const [key, claimed] of Object.entries(keys)) {
                 const live = settings.get_strv(key);
                 const next = live.filter((accel) => !claimed.includes(accel));
-                if (same_accels(live, next)) continue;
                 const prior = snapshot[id]?.[key];
                 const override = prior ? prior.filter((accel) => !claimed.includes(accel)) : null;
-                // A snapshot left by a session that died keeps the original
-                // alive; a live value that is no longer our override is the user's.
+                // our override is still in place: the original stays ours to put back.
+                const ours = prior && override && same_accels(live, override) ? prior : null;
+                if (prior && !ours) delete originals[id]?.[key];
+                if (same_accels(live, next)) continue;
                 originals[id] ??= {};
-                originals[id][key] = override && same_accels(live, override) ? prior : live;
+                originals[id][key] = ours ?? live;
                 pending.push({ settings, key, next });
             }
         }
@@ -180,13 +185,8 @@ export class Keybindings {
             if (this.active_bindings.has(name)) {
                 Main.wm.removeKeybinding(name);
             }
-            Main.wm.addKeybinding(
-                name,
-                this.ext.settings.ext,
-                Meta.KeyBindingFlags.NONE,
-                Shell.ActionMode.NORMAL,
-                keybindings[name],
-            );
+            Main.wm.addKeybinding(name, this.ext.settings.ext, Meta.KeyBindingFlags.NONE,
+                Shell.ActionMode.NORMAL, keybindings[name]);
             this.active_bindings.add(name);
         }
         return this;
