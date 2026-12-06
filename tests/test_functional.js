@@ -85,7 +85,8 @@ function verify_behavioral_suite() {
     let blocked_moves = 0, last_peeks = null, f = null, cur_x = 100, active_ws = 0; const tags = new Set();
     const mk = (ent) => ({
         entity: ent,
-            ws: [0, 0], rects: [], shown: true, actor_ok: true, dying: false, actor_exists() { return this.actor_ok && !this.dying; },
+            ws: [0,
+                0], rects: [], shown: true, actor_ok: true, dying: false, actor_exists() { return this.actor_ok && !this.dying; },
         rect() { return this.rects[this.rects.length - 1] ?? new Rectangle([0, 0, 500, 500]); },
         meta: {
             minimized: false, in_destruction() { return w.windows.get(ent).dying; }, get_monitor: () => 0,
@@ -116,7 +117,8 @@ function verify_behavioral_suite() {
         g(e2), false); assert(g(e1).rect().width === 497 && g(e2).rect().width === 497, 'seahorse 1/2 width');
     sh.auto_tile(fake_ext, g(e3), false);
     assert(g(e1).shown &&
-        g(e2).shown && g(e3).shown && g(e1).rect().width === 330 && !last_peeks?.left && !last_peeks?.right, 'seahorse 1/3 width');
+        g(e2).shown &&
+            g(e3).shown && g(e1).rect().width === 330 && !last_peeks?.left && !last_peeks?.right, 'seahorse 1/3 width');
     sh.auto_tile(fake_ext, g(e4), false);
     assert(!g(e1).shown &&
         g(e2).shown &&
@@ -128,7 +130,8 @@ function verify_behavioral_suite() {
     sh.auto_tile(fake_ext, g(e5), false); f = g(e5); g(e3).dying = true; sh.on_focused(fake_ext, g(e5));
     assert(sh._strip([0,
         0]).scroll === 1 &&
-        g(e2).shown && g(e4).shown && g(e5).shown && f === g(e5) && sh._strip([0, 0]).active === 3, 'seahorse non-active close');
+        g(e2).shown &&
+            g(e4).shown && g(e5).shown && f === g(e5) && sh._strip([0, 0]).active === 3, 'seahorse non-active close');
     sh.detach_window(fake_ext, e5, true); g(e3).dying = false; sh.auto_tile(fake_ext, g(e3), true);
     f = g(e2); sh.focus_step(fake_ext, -1); sh.detach_window(fake_ext, e1, true);
     assert(sh._strip([0,
@@ -164,7 +167,8 @@ function verify_behavioral_suite() {
         forest, detach_window: (x, we) => att.take_with(we, (pf) => forest.detach(x, pf, we)),
         attach_to_workspace: (x, win, id) => {
             const [,
-                pfk] = forest.attach_window(x, forest.largest_window_on(x, forest.find_toplevel(id)).entity, win.entity, { auto: 0 }, true);
+                pfk] = forest.attach_window(x,
+                    forest.largest_window_on(x, forest.find_toplevel(id)).entity, win.entity, { auto: 0 }, true);
             forest.tile(x, pfk, pfk.area.clone());
         },
         update_toplevel: (x, fk) => forest.tile(x, fk, fk.area), update_stack: () => {},
