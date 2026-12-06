@@ -220,6 +220,10 @@ function verify_wm_overrides() {
         kb.includes("'toggle-tiled-right': ['<Super>Right']") &&
         kb.includes("'org.gnome.mutter.keybindings'") && kb.includes("'org.gnome.shell.keybindings'"),
         'the GNOME 51 tiled split and the shell chord are claimed too');
+    assert(kb.includes('Object.entries(snapshot)') && kb.includes('ours ?? live'),
+        'the accelerator snapshot keeps what the last session took away');
+    assert(kb.indexOf('const prior =') < kb.indexOf('if (same_accels(live, next)) continue;'),
+        'the snapshot entry is decided before a key is skipped');
 }
 function verify_seahorse_scroll() {
     const w = new Ecs.World(), env = make_tiler_env(w), { sh, fake_ext, g } = env, [e1, e2, e3, e4] = env.e;
