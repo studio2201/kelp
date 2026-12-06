@@ -7,11 +7,29 @@ import { entity_eq } from '../engine/ecs/world.js';
 import { Rectangle } from '../engine/geom/rectangle.js';
 import { WindowBorder, place_cursor_on_rect } from './window_border.js';
 
+// GNOME OS's lock screen (org.openooda.screensaver) is an ordinary NORMAL window
+// that lives in the user session and is not signalled by a session-mode change.
+// Tiling it squeezes the user's own windows into a corner and raising it can trip
+// Mutter's stack_position assertion, so the lock screen is excluded entirely.
+const SCREEN_LOCK_PATTERN = /screensaver|screen[-_ ]?shield/i;
+
+export function is_screen_lock_window(meta) {
+    const app_id = meta.get_gtk_application_id?.() ?? '';
+    if (SCREEN_LOCK_PATTERN.test(app_id)) return true;
+
+    const wm_class = meta.get_wm_class?.() ?? '';
+    if (SCREEN_LOCK_PATTERN.test(wm_class)) return true;
+
+    return false;
+}
+
 export class ShellWindow {
     constructor(entity, window, _window_type, ext) {
         this.entity = entity; this.meta = window; this.ext = ext;
         this.known_workspace = this.workspace_id();
         this.grab = false;
+        // Mutter asserts when a window is raised before it is in the stack.
+        this.awaiting_first_restack = false;
         this.stack = null; this.stack_Previously_hidden = false; this.smart_gapped = false;
         this.prev_rect = null; this.target_rect = null; this._move_seq = 0;
         this.border = new WindowBorder(this); this.window_signals = [];
@@ -43,6 +61,9 @@ export class ShellWindow {
     }
 
     activate(ext_or_move = true, maybe_move = true) {
+        // Mutter asserts on raise/focus before a new window is in its stack;
+        // the window is activated once 'restacked' has been seen.
+        if (this.awaiting_first_restack) return;
         const move_mouse = typeof ext_or_move === 'boolean' ? ext_or_move : maybe_move;
         const ext = this.ext, ws = this.meta.get_workspace();
         this.meta.unminimize();
@@ -81,6 +102,7 @@ export class ShellWindow {
     is_tilable(ext) {
         if (ext.contains_tag(this.entity, 1) || this.meta.is_on_all_workspaces?.()) return false;
         if (this.meta.get_window_type() !== Meta.WindowType.NORMAL) return false;
+        if (is_screen_lock_window(this.meta)) return false;
         if (this.meta.is_override_redirect() || this.meta.get_transient_for() !== null) return false;
         if (this.meta.is_skip_taskbar() && !ext.settings.show_skip_taskbar()) return false;
 

@@ -1,10 +1,64 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Active window border actor (`WindowBorder`) and cursor warp helper (`place_cursor_on_rect`).
+// Active hint actors: the window border, the modal dialog hint, and the cursor warp helper.
 
 import Clutter from 'gi://Clutter';
 import Meta from 'gi://Meta';
 import St from 'gi://St';
+import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import { FocusPosition } from '../engine/geom/focus.js';
+import { hint_frame_rect, window_hint_visible } from '../engine/geom/workspace.js';
+
+function hint_style(ext) {
+    const width = ext.settings.active_hint_size();
+    const radius = ext.settings.active_hint_border_radius();
+    const color = ext.settings.hint_color_rgba();
+    return `border-width: ${width}px; border-color: ${color}; border-radius: ${radius}px;`;
+}
+
+function hint_offset(ext) {
+    const scale = ext.dpi || St.ThemeContext.get_for_stage(global.stage).scale_factor || 1;
+    return ext.settings.active_hint_size() * scale;
+}
+
+export function focused_dialog_panel() {
+    const focus = global.stage?.get_key_focus?.();
+    if (!focus) return null;
+    const group = Main.layoutManager?.modalDialogGroup ?? null;
+    if (!group) return null;
+    let dialog = null;
+    for (let node = focus; node; node = node.get_parent?.()) {
+        if (node.get_parent?.() === group) {
+            dialog = node;
+            break;
+        }
+    }
+    if (!dialog) return null;
+    const layout = dialog.dialogLayout ?? null;
+    if (!layout) return dialog;
+    for (let node = focus; node; node = node.get_parent?.()) {
+        if (node.get_parent?.() === layout) return node;
+    }
+    return layout;
+}
+
+export function dialog_has_focus() {
+    return focused_dialog_panel() !== null;
+}
+
+export function ui_group_rect(actor) {
+    const group = Main.layoutManager?.uiGroup ?? null;
+    let x = 0;
+    let y = 0;
+    let node = actor;
+    while (node && node !== group) {
+        const [nx, ny] = node.get_transformed_position();
+        x += nx;
+        y += ny;
+        node = node.get_parent();
+    }
+    const [width, height] = actor.get_transformed_size();
+    return { x, y, width, height };
+}
 
 export class WindowBorder {
     constructor(win) {
@@ -19,7 +73,11 @@ export class WindowBorder {
     }
 
     show(ext) {
-        if (!ext.settings.active_hint()) {
+        if (!window_hint_visible(this.win, ext)) {
+            this.hide();
+            return;
+        }
+        if (dialog_has_focus()) {
             this.hide();
             return;
         }
@@ -54,22 +112,62 @@ export class WindowBorder {
             global.window_group.add_child(this.border);
         }
 
-        const scale = ext.dpi || St.ThemeContext.get_for_stage(global.stage).scale_factor || 1;
-        const css_w = ext.settings.active_hint_size();
-        const css_r = ext.settings.active_hint_border_radius();
-        const width = css_w * scale;
-        const color = ext.settings.hint_color_rgba();
+        this.border.style = hint_style(ext);
         const rect = this.win.target_rect ?? this.win.rect();
-
-        this.border.style =
-            `border-width: ${css_w}px; border-color: ${color}; border-radius: ${css_r}px;`;
-        this.border.set_position(rect.x - width, rect.y - width);
-        this.border.set_size(rect.width + width * 2, rect.height + width * 2);
+        const frame = hint_frame_rect(rect, hint_offset(ext));
+        this.border.set_position(frame.x, frame.y);
+        this.border.set_size(frame.width, frame.height);
 
         const group = global.window_group;
         if (group && this.border.get_parent() === group && actor.get_parent() === group) {
             group.set_child_above_sibling(this.border, actor);
         }
+        this.border.show();
+    }
+
+    destroy() {
+        if (this.border) {
+            this.border.destroy();
+            this.border = null;
+        }
+    }
+}
+
+export class DialogHint {
+    constructor(ext) {
+        this.ext = ext;
+        this.border = null;
+    }
+
+    hide() {
+        if (this.border) {
+            this.border.hide();
+        }
+    }
+
+    show(rect) {
+        if (!rect || !this.ext.settings.active_hint()) {
+            this.hide();
+            return;
+        }
+        if (!this.border) {
+            this.border = new St.Bin({
+                style_class: 'kelp-active-hint kelp-border-normal',
+                reactive: false,
+                can_focus: false,
+            });
+            // A border in global.window_group would sit below the modal dialog
+            // group and never be seen; addTopChrome paints above every window.
+            Main.layoutManager.addTopChrome(this.border, {
+                affectsStruts: false,
+                affectsInputRegion: false,
+                trackFullscreen: false,
+            });
+        }
+        this.border.style = hint_style(this.ext);
+        const frame = hint_frame_rect(rect, hint_offset(this.ext));
+        this.border.set_position(frame.x, frame.y);
+        this.border.set_size(frame.width, frame.height);
         this.border.show();
     }
 

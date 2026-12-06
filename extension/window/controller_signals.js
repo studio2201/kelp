@@ -4,14 +4,15 @@
 import GLib from 'gi://GLib';
 import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
-import { ExtEvent } from '../engine/ecs/events.js';
 import { GrabOp, is_keyboard_op, is_move_op, is_resize_op } from '../engine/geom/movement.js';
 import { Orientation } from '../engine/geom/rectangle.js';
+import { on_active_workspace } from '../engine/geom/workspace.js';
 import { NodeKind } from '../engine/octopus/node.js';
 import { cursor_placement } from '../engine/octopus/octopus_tiler.js';
 import { set_log_level } from '../ui/settings/log.js';
 import {
-    load_theme, set_gap_inner, set_gap_outer, sync_accent_styles, update_display_configuration, update_scale,
+    attach_display_signals, load_theme, set_gap_inner, set_gap_outer,
+    sync_accent_styles, update_display_configuration, update_scale,
 } from './controller_display.js';
 
 export function cancel_drag_signal(ext) {
@@ -153,24 +154,24 @@ export function attach_controller_signals(ext) {
         ext.retile_workspace();
         ext.show_border_on_focused();
     });
-    connect(display, 'window-created', (_d, win) => ext.register(ExtEvent.WindowCreate(win)));
     connect(display, 'grab-op-begin', (_d, win, op) => on_grab_start(ext, win, op));
     connect(display, 'grab-op-end', (_d, win, op) => on_grab_end(ext, win, op));
-    connect(display, 'restacked', () => ext.focus_window()?.update_border_layout());
-    connect(display, 'notify::focus-window', () => {
-        ext.register_fn(() => { const win = ext.focus_window(); if (win) ext.on_focused(win); });
-    });
-    connect(display, 'workareas-changed', () => update_display_configuration(ext, true));
-    if (Main.layoutManager) {
-        connect(Main.layoutManager, 'monitors-changed', () => update_display_configuration(ext, false));
-    }
+    attach_display_signals(ext, connect, display);
+    // The focused item may be a modal dialog (the app launcher), which is not a
+    // Meta.Window; the active hint follows the key focus to mark it.
+    connect(global.stage, 'notify::key-focus',
+        () => ext.register_fn(() => ext.show_border_on_focused()));
+    connect(Main.layoutManager, 'monitors-changed', () => update_display_configuration(ext, false));
 
     connect(wsm, 'active-workspace-changed', () => {
         ext.hide_all_borders();
         ext.auto_tiler?.sync_workspace_visibility?.(ext);
         if (ext.auto_tiler?.is_seahorse) ext.auto_tiler.retile_all(ext);
         const win = ext.focus_window();
-        if (win) ext.on_focused(win);
+        // The window focused before the switch may live on the workspace just left.
+        const prev = ext.prev_focused[1] ? ext.windows.get(ext.prev_focused[1]) : null;
+        if (prev && !on_active_workspace(prev, ext)) ext.prev_focused[1] = null;
+        if (win && on_active_workspace(win, ext)) ext.on_focused(win);
     });
 
     if (Main.overview) {

@@ -16,17 +16,19 @@ import { Config, clear_regex_cache } from '../ui/settings/float_rules.js';
 import * as log from '../ui/settings/log.js';
 import { Indicator } from '../ui/panel_indicator.js';
 import { ExceptionDialog } from '../ui/exception_dialog.js';
-import { ShellWindow } from './shell_window.js';
+import { ShellWindow, is_screen_lock_window } from './shell_window.js';
+import { DialogHint, focused_dialog_panel, ui_group_rect } from './window_border.js';
 import { Keybindings } from './keybindings.js';
-import { move_window_to_monitor, move_window_to_workspace } from './overview_tray.js';
+import { switch_mode } from './mode_switch.js';
 import {
     clear_seahorse_peeks, load_theme, monitor_work_area, restore_edge_tiling,
     set_edge_tiling, sync_seahorse_peeks, unload_theme, update_scale,
 } from './controller_display.js';
 import {
     active_window_list, active_workspace, cursor_status, focus_down, focus_left,
-    focus_right, focus_up, on_focused, previously_focused, should_ignore_workspace,
-    tab_list, windows_at_pointer, workspace_id,
+    focus_right, focus_up, move_window_to_monitor, move_window_to_workspace,
+    on_focused, previously_focused, should_ignore_workspace, tab_list,
+    windows_at_pointer, workspace_id,
 } from './controller_workspace.js';
 import { attach_controller_signals, cancel_drag_signal } from './controller_signals.js';
 
@@ -40,6 +42,7 @@ export class Ext extends Ecs.World {
         this.monitors = this.register_storage(); this.windows = this.register_storage();
         this.id_map = new Map(); this.signals = []; this.size_signals_blocked = new Set();
         this.prev_focused = [null, null]; this.drag_signal = null; this.grab_op = null;
+        this._started = false; this.dialog_hint = new DialogHint(this);
         this.ignore_display_update = false; this.current_style = null;
         this.focus_selector = new FocusSelector(); this._switching_mode = false;
         try {
@@ -51,7 +54,12 @@ export class Ext extends Ecs.World {
             set_edge_tiling(this, this.mode === 'otter'); this.keybindings = new Keybindings(this).sync(this);
             this.exception_dialog = new ExceptionDialog(this); this.indicator = new Indicator(this);
             attach_controller_signals(this);
-            for (const actor of global.get_window_actors?.() ?? []) { const win = actor.get_meta_window(); if (win) this.on_window_create(win); }
+            const actors = global.get_window_actors?.() ?? [];
+            for (const actor of actors) {
+                const win = actor.get_meta_window();
+                if (win) this.on_window_create(win);
+            }
+            this._started = true;
         } catch (err) { this.destroy(); throw err; }
     }
 
@@ -82,13 +90,19 @@ export class Ext extends Ecs.World {
     on_window_create(window) {
         const actor = window.get_compositor_private();
         if (!actor) return null;
+        // The screen lock is a normal window in the user session; never track it.
+        if (is_screen_lock_window(window)) return null;
         let sw = this.get_window(window);
         if (sw) return sw;
         const entity = this.create_entity(), seq = window.get_stable_sequence();
         this.id_map.set(seq, entity);
         sw = new ShellWindow(entity, window, window.get_window_type(), this);
         sw.seq = seq;
+        // A window created after startup is not in Mutter's stack yet.
+        sw.awaiting_first_restack = this._started;
+        if (sw.awaiting_first_restack) this._await_first_restack(sw);
         const tilable = sw.is_tilable(this);
+        log.debug(`window create: ${window.get_wm_class() ?? '?'} tilable=${tilable}`);
         sw.floating_rect = !this.auto_tiler || !tilable ? sw.rect() : null;
         this.windows.insert(entity, sw);
         this.monitors.insert(entity, [window.get_monitor(), sw.workspace_id()]);
@@ -96,6 +110,20 @@ export class Ext extends Ecs.World {
         this.signals.push(sw.actor_destroy_sig);
         if (this.auto_tiler && tilable) this.auto_tiler.auto_tile(this, sw, false);
         return sw;
+    }
+
+    _await_first_restack(sw) {
+        const display = global.display;
+        if (!display) return;
+        const entry = [display, 0];
+        const id = display.connect('restacked', () => {
+            display.disconnect(id);
+            const idx = this.signals.indexOf(entry);
+            if (idx !== -1) this.signals.splice(idx, 1);
+            sw.awaiting_first_restack = false;
+        });
+        entry[1] = id;
+        this.signals.push(entry);
     }
 
     on_destroy(entity) {
@@ -161,55 +189,23 @@ export class Ext extends Ecs.World {
     size_signals_unblock(win) { if (win) this.size_signals_blocked.delete(`${win.entity[0]}:${win.entity[1]}`); }
     show_border_on_focused() {
         this.hide_all_borders();
-        (this.focus_window() ?? (this.prev_focused[1] ? this.windows.get(this.prev_focused[1]) : null))?.show_border(this);
+        const panel = focused_dialog_panel();
+        if (panel) {
+            this.dialog_hint.show(ui_group_rect(panel));
+            return;
+        }
+        const win = this.focus_window()
+            ?? (this.prev_focused[1] ? this.windows.get(this.prev_focused[1]) : null);
+        win?.show_border(this);
     }
-    hide_all_borders() { for (const [, win] of this.windows.iter()) win.hide_border(); }
+    hide_all_borders() {
+        for (const [, win] of this.windows.iter()) win.hide_border();
+        this.dialog_hint.hide();
+    }
     toggle_floating() { if (this.auto_tiler) this.auto_tiler.toggle_floating(this); }
     toggle_tiling() { this.cycle_mode(); }
     cycle_mode() { this.set_mode(TILING_MODES[(TILING_MODES.indexOf(this.mode) + 1) % TILING_MODES.length]); }
-    set_mode(mode) {
-        if (this._switching_mode) return;
-        const target = TILING_MODES.includes(mode) ? mode : 'octopus';
-        if (this.mode === target && Boolean(this.auto_tiler) === (target !== 'otter')) { this.indicator?.sync_mode(target); return; }
-        this._switching_mode = true;
-        try {
-            const focused = this.focus_window(), ordered = this._ordered_tilable_windows(target, focused);
-            if (this.mode === 'otter') for (const [, win] of this.windows.iter()) win.floating_rect = win.rect();
-            this._destroy_auto_tiler();
-            this.mode = target; this.auto_tiler = this._create_tiler_for_mode(target);
-            this.settings.set_tiling_mode(target); set_edge_tiling(this, target === 'otter');
-            this.indicator?.sync_mode(target); this.keybindings.sync(this);
-            for (const [, win] of this.windows.iter()) {
-                if (!win.meta?.minimized) win.meta?.get_compositor_private?.()?.[is_on_active_workspace(win, this) ? 'show' : 'hide']?.();
-            }
-            if (this.auto_tiler) {
-                for (const win of ordered) if (win.is_tilable(this) && !win.meta?.minimized) this.auto_tiler.auto_tile(this, win, true);
-                this.auto_tiler.retile_all(this);
-                if (focused && !focused.meta?.minimized && this.auto_tiler.is_seahorse) this.auto_tiler.on_focused(this, focused);
-            } else cascade_otter_windows(this, focused);
-            if (focused && !focused.meta?.minimized && is_on_active_workspace(focused, this)) this.register_fn(() => focused.activate(this, false));
-            this.show_border_on_focused();
-        } finally { this._switching_mode = false; }
-    }
-
-    _ordered_tilable_windows(target = null, focused = this.focus_window()) {
-        const order = [];
-        if (this.auto_tiler?.is_seahorse) {
-            const seen = new Set();
-            for (const s of this.auto_tiler.strips.values()) {
-                for (const e of s.cols) { const w = this.windows.get(e); if (w) { order.push(w); seen.add(w); } }
-            }
-            for (const [, w] of this.windows.iter()) if (!seen.has(w)) order.push(w);
-        } else {
-            order.push(...Array.from(this.windows.values()).sort((a, b) =>
-                (a.workspace_id() - b.workspace_id()) || (a.meta.get_monitor() - b.meta.get_monitor()) ||
-                (a.rect().x - b.rect().x) || (a.rect().y - b.rect().y)));
-        }
-        if (target !== 'seahorse' && focused && order.indexOf(focused) > 0) {
-            order.splice(order.indexOf(focused), 1); order.unshift(focused);
-        }
-        return order;
-    }
+    set_mode(mode) { switch_mode(this, mode); }
 
     move_global(dir) {
         if (this.auto_tiler?.is_seahorse) { this.auto_tiler.move_step(this, dir === 0 || dir === 1 ? -1 : 1); return; }
@@ -247,6 +243,7 @@ export class Ext extends Ecs.World {
         this.id_map.clear();
         if (this.indicator) { this.indicator.destroy(); this.indicator = null; }
         if (this.overlay) { this.overlay.destroy(); this.overlay = null; }
+        if (this.dialog_hint) { this.dialog_hint.destroy(); this.dialog_hint = null; }
         this.focus_selector = null; clear_regex_cache(); this.unload_theme();
     }
 }
