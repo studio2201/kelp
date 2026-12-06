@@ -139,7 +139,12 @@ export function arrange_strip(tiler, ext, strip) {
         const vis_count = single_view ? 1 : Math.min(n, 3);
         const vis0 = single_view ? strip.active : strip.scroll, vis_end = vis0 + vis_count - 1;
         const peek_w = PEEK_WIDTH * (ext.dpi || 1), has_left = vis0 > 0, has_right = vis_end < n - 1;
-        const peek_l = has_left ? peek_w + inner : 0, peek_r = has_right ? peek_w + inner : 0;
+        // The viewport reserves the peek gutter on both sides as soon as the strip
+        // holds more columns than the viewport shows, so the available width - and
+        // with it every column width - does not change when the scroll moves.
+        const overflow = !single_view && n > vis_count;
+        const peek_l = overflow ? peek_w + inner : (has_left ? peek_w + inner : 0);
+        const peek_r = overflow ? peek_w + inner : (has_right ? peek_w + inner : 0);
         const x0 = area.x + outer + peek_l, y0 = area.y + outer;
         const avail_w = Math.max(64, area.width - outer * 2 - peek_l - peek_r), avail_h = Math.max(64, area.height - outer * 2);
         let any_fs = false;
@@ -159,8 +164,10 @@ export function arrange_strip(tiler, ext, strip) {
             win.smart_gapped = single_view && smart;
             if (i >= vis0 && i <= vis_end) {
                 const frac = Math.max(0.35, Math.min(2.85, tiler._weight(strip.cols[i]))) / Math.max(0.01, sum_w);
-                const col_w = i === vis_end ? Math.max(32,
-                    x0 + avail_w - cur_x) : Math.max(32, Math.floor(cols_avail_w * frac));
+                // Every visible column gets its share of the width; the last one no
+                // longer absorbs the remainder, so a scroll slides the band instead
+                // of re-fitting it.
+                const col_w = Math.max(32, Math.floor(cols_avail_w * frac));
                 if (tiler._is_active_ws(win, ext)) tiler._show_actor(win, ext);
                 else if (!tiler.overview_visible) tiler._hide_actor(win);
                 if (!win.meta?.is_fullscreen?.()) tiler._move_win(ext, win, new Rectangle([cur_x, y0, col_w, avail_h]));
