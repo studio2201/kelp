@@ -5,15 +5,9 @@
     "url": "https://github.com/studio2201/kelp",
     "settings-schema": "org.gnome.shell.extensions.kelp",
     "gettext-domain": "kelp@studio2201.github.io",
-    "version-name": "2.4.0",
+    "version-name": "2.5.0",
     "shell-version": [
-        "45",
-        "46",
-        "47",
-        "48",
-        "49",
-        "50",
         "51"
     ],
-    "version": 240
+    "version": 250
 }
