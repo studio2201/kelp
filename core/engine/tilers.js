@@ -169,6 +169,25 @@ export function arrange_strip(tiler, ext, strip) {
         }
     }
 
+export function ordered_tilable_windows(ext) {
+    const order = [];
+    if (ext.auto_tiler?.is_seahorse) {
+        const seen = new Set();
+        for (const strip of ext.auto_tiler.strips.values()) {
+            for (const e of strip.cols) {
+                const w = ext.windows.get(e);
+                if (w) { order.push(w); seen.add(w); }
+            }
+        }
+        for (const [, w] of ext.windows.iter()) if (!seen.has(w)) order.push(w);
+    } else {
+        order.push(...Array.from(ext.windows.values()).sort((a, b) =>
+            (a.workspace_id() - b.workspace_id()) || (a.meta.get_monitor() - b.meta.get_monitor()) ||
+            (a.rect().x - b.rect().x) || (a.rect().y - b.rect().y)));
+    }
+    return order;
+}
+
 export function resize_column(tiler, ext, delta, target_win = null) {
         const win = target_win ?? ext.focus_window();
         if (!win || !tiler.attached.contains(win.entity)) return false;

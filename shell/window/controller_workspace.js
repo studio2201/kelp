@@ -4,6 +4,8 @@
 import Meta from 'gi://Meta';
 import * as Ecs from '../../core/engine/ecs/world.js';
 import { cursor_rect } from '../../core/engine/geom/focus.js';
+import * as log from '../../core/engine/ecs/events.js';
+import { focus_in_strip } from '../../core/engine/seahorse/seahorse_tiler.js';
 import { NodeKind } from '../../core/engine/octopus/node.js';
 
 export function active_workspace() {
@@ -91,10 +93,8 @@ export function tab_list(ext, soort, workspace) {
 }
 
 export function focus_left(ext) {
-    if (ext.auto_tiler?.is_seahorse) {
-        ext.auto_tiler.focus_step(ext, -1);
-        return;
-    }
+    log.debug(`[kelp] focus left seahorse=${Boolean(ext.auto_tiler?.is_seahorse)}`);
+    if (ext.auto_tiler?.is_seahorse) { focus_in_strip(ext, 'left'); return; }
     const win = ext.focus_window();
     if (win && win.stack !== null && ext.auto_tiler) {
         const stack = ext.auto_tiler.forest.stacks.get(win.stack);
@@ -115,10 +115,8 @@ export function focus_left(ext) {
 }
 
 export function focus_right(ext) {
-    if (ext.auto_tiler?.is_seahorse) {
-        ext.auto_tiler.focus_step(ext, 1);
-        return;
-    }
+    log.debug(`[kelp] focus right seahorse=${Boolean(ext.auto_tiler?.is_seahorse)}`);
+    if (ext.auto_tiler?.is_seahorse) { focus_in_strip(ext, 'right'); return; }
     const win = ext.focus_window();
     if (win && win.stack !== null && ext.auto_tiler) {
         const stack = ext.auto_tiler.forest.stacks.get(win.stack);
@@ -139,18 +137,14 @@ export function focus_right(ext) {
 }
 
 export function focus_down(ext) {
-    if (ext.auto_tiler?.is_seahorse) {
-        ext.auto_tiler.focus_step(ext, 1);
-        return;
-    }
+    log.debug(`[kelp] focus down seahorse=${Boolean(ext.auto_tiler?.is_seahorse)}`);
+    if (ext.auto_tiler?.is_seahorse) { focus_in_strip(ext, 'down'); return; }
     focus_window_in(ext, (e, w) => e.focus_selector.down(e, w));
 }
 
 export function focus_up(ext) {
-    if (ext.auto_tiler?.is_seahorse) {
-        ext.auto_tiler.focus_step(ext, -1);
-        return;
-    }
+    log.debug(`[kelp] focus up seahorse=${Boolean(ext.auto_tiler?.is_seahorse)}`);
+    if (ext.auto_tiler?.is_seahorse) { focus_in_strip(ext, 'up'); return; }
     focus_window_in(ext, (e, w) => e.focus_selector.up(e, w));
 }
 

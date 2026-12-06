@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Headless behavioural test suite: the extension logic must keep working.
-
 import GLib from 'gi://GLib';
 import Gio from 'gi://Gio';
 import { SUITE_COLOR_TARGETS, sync_color_across_suite } from '../shell/ui/settings/prefs_pages.js';
@@ -14,11 +13,11 @@ import { Orientation, Rectangle } from '../core/engine/geom/rectangle.js';
 import { Fork } from '../core/engine/octopus/fork.js';
 import { Forest } from '../core/engine/octopus/forest.js';
 import { Node } from '../core/engine/octopus/node.js';
-import { cascade_otter_windows, is_full_work_area_rect, snap_otter_window } from '../core/engine/tilers.js';
-import { SeahorseTiler } from '../core/engine/seahorse/seahorse_tiler.js';
+import { cascade_otter_windows, is_full_work_area_rect, ordered_tilable_windows,
+    snap_otter_window } from '../core/engine/tilers.js';
+import { SeahorseTiler, focus_in_strip, resolve_target } from '../core/engine/seahorse/seahorse_tiler.js';
 const REPO_ROOT = Gio.File.new_for_uri(import.meta.url).get_parent().get_parent().get_path();
 function assert(cond, msg) { if (!cond) throw new Error(`Verification failed: ${msg}`); }
-
 function verify_settings_suite() {
     const tmp_dir = GLib.dir_make_tmp('kelp-verify-XXXXXX'), schema_xml = 'org.gnome.shell.extensions.kelp.gschema.xml';
     const dst_xml = Gio.File.new_for_path(GLib.build_filenamev([tmp_dir, schema_xml]));
@@ -47,21 +46,18 @@ function verify_settings_suite() {
     s.set_tile_by_default(true); assert(s.tiling_mode() === 'octopus', 'restore octopus');
     s.set_active_hint_size(5); assert(s.active_hint_size() === 5, 'active_hint_size'); s.set_active_hint_size(2);
     const cfg_res = Config.from_json('{"__proto__":{"polluted":true},"float":[{"class":"test","__proto__":{"x":1}}]}');
-    assert(cfg_res.kind === 1 &&
-        MAX_CONFIG_BYTES === 65_536 &&
-        Config.from_json('x'.repeat(MAX_CONFIG_BYTES + 1)).kind === 2 &&
-        !({}).polluted && cfg_res.value.float.length === 1, 'proto guard');
+    assert(cfg_res.kind === 1 && MAX_CONFIG_BYTES === 65_536 &&
+        Config.from_json('x'.repeat(MAX_CONFIG_BYTES + 1)).kind === 2 && !({}).polluted &&
+        cfg_res.value.float.length === 1, 'proto guard');
     assert(s.enable_shortcuts() && s.stacking_with_mouse() && typeof s.focus_follows_mouse() === 'boolean' &&
         s.gap_inner() === 6 && s.gap_outer() === 6 && s.active_hint_border_radius() === 2 && s.active_hint_size() === 2 &&
         !s.ext.get_strv('focus-right').includes('<Super>l') &&
             !s.ext.get_default_value('focus-right').deepUnpack().includes('<Super>l'), 'settings');
-    assert(DEFAULT_FLOAT_RULES.length >= 5 &&
-        new Config().window_shall_float('steam',
-        'Steam') && new Config().window_shall_float('com.rastersoft.ding', 'Desktop Icons 1'), 'float rules');
+    assert(DEFAULT_FLOAT_RULES.length >= 5 && new Config().window_shall_float('steam', 'Steam') &&
+        new Config().window_shall_float('com.rastersoft.ding', 'Desktop Icons 1'), 'float rules');
     for (const p of [dst_xml.get_path(),
         GLib.build_filenamev([tmp_dir, 'gschemas.compiled']), tmp_dir]) Gio.File.new_for_path(p).delete(null);
 }
-
 function verify_fork_suite(w) {
     const e_old = w.create_entity();
     w.delete_entity(e_old); w.delete_entity(e_old); assert(w.free === 1, 'ECS double-free guard');
@@ -80,7 +76,6 @@ function verify_fork_suite(w) {
         { grab_op: null, tiler: { resizing_window: false }, gap_inner_half: 0 }, fk_small.area, (_e, _p, r) => recs.push(r));
     assert(recs[1].width >= 32, 'fork snap right sibling degenerate');
 }
-
 // The fake windows, the fake extension, and the focus bookkeeping that the
 // Seahorse, Otter, and Octopus assertions share.
 function make_tiler_env(w) {
@@ -90,16 +85,12 @@ function make_tiler_env(w) {
     };
     env.e = [w.create_entity(), w.create_entity(), w.create_entity(), w.create_entity(), w.create_entity()];
     env.mk = (ent) => ({
-        entity: ent,
-        ws: [0, 0],
-        rects: [],
-        shown: true, actor_ok: true, dying: false, actor_exists() { return this.actor_ok && !this.dying; },
+        entity: ent, ws: [0, 0], rects: [], shown: true, actor_ok: true, dying: false,
+        actor_exists() { return this.actor_ok && !this.dying; },
         rect() { return this.rects[this.rects.length - 1] ?? new Rectangle([0, 0, 500, 500]); },
-        meta: {
-            minimized: false, in_destruction() { return w.windows.get(ent).dying; }, get_monitor: () => 0,
+        meta: { minimized: false, in_destruction() { return w.windows.get(ent).dying; }, get_monitor: () => 0,
             get_compositor_private: () => ({ show: () => { w.windows.get(ent).shown = true; },
-                hide: () => { w.windows.get(ent).shown = false; } }),
-        },
+                hide: () => { w.windows.get(ent).shown = false; } }) },
         workspace_id: () => w.windows.get(ent).ws[1], is_tilable: () => true,
         move: (_x, r, cb) => { w.windows.get(ent).rects.push(r); if (cb) cb(); },
         activate: () => { env.f = w.windows.get(ent); },
@@ -123,7 +114,6 @@ function make_tiler_env(w) {
     env.g = (ent) => w.windows.get(ent);
     return env;
 }
-
 function verify_seahorse_suite(env) {
     const { w, sh, fake_ext, g } = env;
     const [e1, e2, e3, e4, e5] = env.e;
@@ -151,7 +141,6 @@ function verify_seahorse_suite(env) {
         'seahorse close left active slides right windows left');
     sh.destroy(fake_ext);
 }
-
 function verify_seahorse_delegators(env) {
     const { w, sh, fake_ext, g } = env;
     const [e1, e2, e3, e4, e5] = env.e;
@@ -163,25 +152,22 @@ function verify_seahorse_delegators(env) {
     for (const ent of [e6, e7, e8]) { w.windows.insert(ent, env.mk(ent)); w.windows.get(ent).ws = [0, 5]; }
     const sh2 = new SeahorseTiler(w.register_storage());
     sh2.auto_tile(fake_ext, g(e6), false); sh2.auto_tile(fake_ext, g(e7), false);
-    sh2._strip([0, 5]).active = 0;
+    const s2 = sh2._strip([0, 5]); s2.active = 0;
     sh2.auto_tile(fake_ext, g(e8), false);
-    assert(sh2._strip([0, 5]).cols[1] === e8 && sh2._strip([0, 5]).cols[2] === e7,
-        'seahorse ignore_focus=false inserts after the active column');
+    assert(s2.cols[1] === e8 && s2.cols[2] === e7, 'seahorse ignore_focus=false inserts after the active column');
     const sh3 = new SeahorseTiler(w.register_storage());
     sh3.auto_tile(fake_ext, g(e6), false); sh3.auto_tile(fake_ext, g(e7), false);
-    sh3._strip([0, 5]).active = 0;
+    const s3 = sh3._strip([0, 5]); s3.active = 0;
     sh3.auto_tile(fake_ext, g(e8), true);
-    assert(sh3._strip([0, 5]).cols[1] === e7 && sh3._strip([0, 5]).cols[2] === e8,
-        'seahorse ignore_focus=true is forwarded to the engine');
+    assert(s3.cols[1] === e7 && s3.cols[2] === e8, 'seahorse ignore_focus=true is forwarded to the engine');
     env.f = g(e6);
-    assert(sh2.resize_column(fake_ext, 1, g(e8)) === true &&
-        sh2.ratios.get(sh2._entity_key(e8)) === 1.25 &&
+    assert(sh2.resize_column(fake_ext, 1, g(e8)) === true && sh2.ratios.get(sh2._entity_key(e8)) === 1.25 &&
         !sh2.ratios.has(sh2._entity_key(e6)),
         'seahorse resize_column resizes the given window, not the focused one');
     for (const ent of [e6, e7, e8]) g(ent).meta.minimized = true;
     env.f = g(e2);
     g(e1).floating_rect = new Rectangle([0, 0, 1000, 500]); g(e2).floating_rect = new Rectangle([2, 2, 996, 496]);
-    w.delete_entity(e5); g(e4).meta.minimized = true; env.f = g(e2); g(e3).ws = [0, 2];
+    w.delete_entity(e5); g(e4).meta.minimized = true; g(e3).ws = [0, 2];
     sh.auto_tile(fake_ext, g(e3), false); sh.destroy(fake_ext);
     assert(!g(e3).shown, 'seahorse destroy does not show off-workspace actors');
     g(e3).ws = [0, 0]; cascade_otter_windows(fake_ext, env.f);
@@ -189,7 +175,6 @@ function verify_seahorse_delegators(env) {
         && env.f.rect().x > g(e1).rect().x, 'otter cascade focused on top');
     snap_otter_window(fake_ext, 0);
 }
-
 function verify_octopus_suite(env) {
     const { w, fake_ext, g } = env;
     const [e1, e2, e3, e4] = env.e;
@@ -198,16 +183,15 @@ function verify_octopus_suite(env) {
     const ord = [g(e1), g(e2), g(e3), g(e4)].filter((win) => !win.meta.minimized);
     ord.splice(ord.indexOf(env.f), 1); ord.unshift(env.f);
     const [tl_e, tl_fk] = forest.create_toplevel(ord[0].entity, new Rectangle([2, 2, 996, 496]), [0, 0]);
-    assert(!('string_reps' in forest) &&
-        forest.toplevel.has('0:0') && Ecs.entity_eq(forest.find_toplevel([0, 0]), tl_e), 'forest O(1) toplevel key');
+    assert(!('string_reps' in forest) && forest.toplevel.has('0:0') &&
+        Ecs.entity_eq(forest.find_toplevel([0, 0]), tl_e), 'forest O(1) toplevel key');
     forest.on_attach(tl_e, ord[0].entity); forest.tile(fake_ext, tl_fk, tl_fk.area);
     for (const win of ord.slice(1, 2)) {
         const onto = forest.largest_window_on(fake_ext, tl_e);
         const [, pfk] = forest.attach_window(fake_ext, onto.entity, win.entity, { auto: 0 }, true);
         forest.tile(fake_ext, pfk, pfk.area.clone());
     }
-    assert(env.f.rect().x === fake_ext.gap_outer &&
-        env.f.rect().height === 496 &&
+    assert(env.f.rect().x === fake_ext.gap_outer && env.f.rect().height === 496 &&
         g(e1).rect().x > fake_ext.gap_outer && fake_ext.focus_window() === env.f, 'octopus focused main left window');
     fake_ext.auto_tiler = {
         forest, detach_window: (x, we) => att.take_with(we, (pf) => forest.detach(x, pf, we)),
@@ -222,15 +206,12 @@ function verify_octopus_suite(env) {
     const st_idx = forest.stacks.insert({ monitor: 1, workspace: 3, destroyed: false, destroy() { this.destroyed = true; } });
     forest.on_attach(tl_ws_e, ord[2].entity); tl_ws_fk.left = Node.stacked(ord[2].entity, st_idx); ord[2].stack = st_idx;
     forest.remap_toplevels(fake_ext, 2, 2, true);
-    assert(tl_ws_fk.workspace === 1 &&
-        forest.stacks.get(st_idx).workspace === 1 &&
+    assert(tl_ws_fk.workspace === 1 && forest.stacks.get(st_idx).workspace === 1 &&
         Ecs.entity_eq(forest.find_toplevel([1, 1]), tl_ws_e), 'workareas_only clamps workspace');
     forest.remap_toplevels(fake_ext, 1, 1, false);
-    assert(!forest.forks.get(tl_ws_e) &&
-        !forest.stacks.get(st_idx) &&
+    assert(!forest.forks.get(tl_ws_e) && !forest.stacks.get(st_idx) &&
         Ecs.entity_eq(forest.find_toplevel([0, 0]), tl_e) && att.get(ord[2].entity) !== null, 'unplug merges stack');
 }
-
 function verify_events_suite() {
     const loop = GLib.MainLoop.new(null, false), exec = new GLibExecutor(), total = MAX_EVENTS_PER_TICK + 44;
     let count = 0;
@@ -238,7 +219,28 @@ function verify_events_suite() {
     loop.run(); exec.stop(); exec.send({ idx: 999 }, () => { count += 1; }); new WakeupExecutor().stop();
     assert(count === total, `GLibExecutor multi-tick drain & terminal stop expected ${total}, got ${count}`);
 }
-
+function verify_seahorse_regressions() {
+    const w = new Ecs.World(), env = make_tiler_env(w), { sh, fake_ext, g } = env;
+    for (const ent of env.e) { w.windows.insert(ent, env.mk(ent)); w.monitors.insert(ent, [0, 0]); }
+    const [e1, e2, e3] = env.e, strip = sh._strip([0, 0]);
+    sh.auto_tile(fake_ext, g(e1), false); sh.auto_tile(fake_ext, g(e2), false); sh.auto_tile(fake_ext, g(e3), false);
+    fake_ext.auto_tiler = sh; env.f = g(e2);
+    assert(ordered_tilable_windows(fake_ext)[1] === g(e2), 'S4 a mode switch does not hoist the focus');
+    assert(resolve_target(fake_ext, g(e1)) === g(e2), 'S1 the live focus beats the captured entity');
+    sh.move_step(fake_ext, -1, resolve_target(fake_ext, g(e1)));
+    assert(strip.cols[0] === e2 && strip.cols[1] === e1 && strip.active === 1 && env.f === g(e1), 'S2 the vacated column wins');
+    assert(!focus_in_strip(fake_ext, 'up') && !focus_in_strip(fake_ext, 'down') && strip.active === 1, 'S3 up/down inert');
+    focus_in_strip(fake_ext, 'left'); assert(env.f === g(e2) && strip.active === 0, 'S3 left moves the selection');
+    focus_in_strip(fake_ext, 'right'); assert(env.f === g(e1) && strip.active === 1, 'S3 right moves the selection');
+    sh.toggle_orientation(fake_ext, g(e3));
+    assert(sh.full_width.has(sh._entity_key(e3)), 'toggle_orientation marks the column full width');
+    const e4 = w.create_entity(); w.windows.insert(e4, env.mk(e4)); w.monitors.insert(e4, [0, 0]);
+    const one = new SeahorseTiler(w.register_storage()); one.auto_tile(fake_ext, g(e4));
+    one.toggle_orientation(fake_ext, g(e4));
+    assert(one.full_width.has(one._entity_key(e4)) && g(e4).rect().width === 996, 'a lone column takes the whole work area');
+    const [, bytes] = GLib.file_get_contents(GLib.build_filenamev([REPO_ROOT, 'shell', 'window', 'controller_workspace.js']));
+    assert(!new TextDecoder('utf-8').decode(bytes).includes('focus_step('), 'the Seahorse focus goes through the core policy');
+}
 function verify_behavioral_suite() {
     verify_settings_suite();
     const w = new Ecs.World();
@@ -246,9 +248,9 @@ function verify_behavioral_suite() {
     const env = make_tiler_env(w);
     verify_seahorse_suite(env);
     verify_seahorse_delegators(env);
+    verify_seahorse_regressions();
     verify_octopus_suite(env);
     verify_events_suite();
 }
-
 await verify_behavioral_suite();
 print('OK: the headless behavioural suite passed.');

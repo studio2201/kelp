@@ -25,7 +25,7 @@ Left-clicking the top-bar icon (or pressing `Super + Y`) cycles through all 3 mo
 | Top-Bar Icon | Layout Mode | Layout Style | Left-Click / Scroll Action |
 | :---: | :--- | :--- | :--- |
 | <img src="extension/ui/icons/kelp-octopus-symbolic.svg" width="32" height="32" alt="Octopus 2D Grid Icon" /> | **Octopus — 2D Grid** *(Default)* | Hyprland-style 2D Binary Space Partitioning (`OctopusTiler` + `Forest` in `engine/octopus/`) with tabbed stacks (`Super + S`). | Left-click switches to **Seahorse** |
-| <img src="extension/ui/icons/kelp-seahorse-symbolic.svg" width="32" height="32" alt="Seahorse Scrolling Strip Icon" /> | **Seahorse — Scrolling Strip** | Niri/PaperWM-style horizontal scrolling strip of full-height columns (`SeahorseTiler` in `engine/seahorse/`), progressively sizing from **1/1 full width** (1 window) → **1/2 each** (2 windows) → **1/3 each** (3+ windows, up to 3 columns visible at once; `Super + O` for 100% full-width toggle, `Super + Enter` -> `Shift + Left/Right` or mouse drag to resize column widths) with clickable `8px` screen-edge peek slivers that jump directly to off-screen neighbor columns. | Left-click switches to **Otter** · Mouse wheel scrolls columns |
+| <img src="extension/ui/icons/kelp-seahorse-symbolic.svg" width="32" height="32" alt="Seahorse Scrolling Strip Icon" /> | **Seahorse — Scrolling Strip** | Niri/PaperWM-style horizontal scrolling strip of full-height columns (`SeahorseTiler` in `engine/seahorse/`), progressively sizing from **1/1 full width** (1 window) → **1/2 each** (2 windows) → **1/3 each** (3+ windows, up to 3 columns visible at once; `Super + O` for a full-width column (minus the peek gutter and outer gap) toggle, `Super + Enter` -> `Shift + Left/Right` or mouse drag to resize column widths) with clickable `8px` screen-edge peek slivers that jump directly to off-screen neighbor columns. | Left-click switches to **Otter** · Mouse wheel scrolls columns |
 | <img src="extension/ui/icons/kelp-otter-symbolic.svg" width="32" height="32" alt="Otter Floating Icon" /> | **Otter — Floating** | Standard GNOME / Windows free-floating mode (`engine/otter/otter_tiler.js`) with gently cascaded windows, monitor edge-tiling, and `Ctrl/Shift + Super + Left/Right/Up/Down` 50% edge-snap. | Left-click switches to **Octopus** |
 
 ---
@@ -33,7 +33,7 @@ Left-clicking the top-bar icon (or pressing `Super + Y`) cycles through all 3 mo
 ## What You Get Out of the Box
 
 - **3 Instant Layout Modes**: Switch seamlessly between **Octopus (2D Grid)**, **Seahorse (Scrolling Strip)**, and **Otter (Floating)** at any time.
-- **Window Stacking (`Super + S`)**: Group tiled windows into tabbed stacks in Octopus mode, or toggle 100% full-width columns in Seahorse mode.
+- **Window Stacking (`Super + S`)**: Group tiled windows into tabbed stacks in Octopus mode, or toggle a full-width column (minus the peek gutter and outer gap) in Seahorse mode.
 - **Hyprland-Style Active Border**: High-contrast `2px` active window border (`rgb(255,0,0)`), `6px` inner/outer gaps, 1-click color presets (*Gruvbox Amber*, *Kelp Emerald*, *Ocean Cyan*, *Coral Red*), **Sync Color Across Suite** (`Sync Suite Color` across all installed Studio 2201 extensions), and window titlebars hidden by default.
 - **4-Tab Libadwaita Settings & About Window**: Right-click the top-bar icon and click **Settings & About…** (or run `gnome-extensions prefs kelp@studio2201.github.io`) for dedicated **Tiling & Modes**, **Appearance & Borders**, **Shortcuts**, and **About & Support** pages.
 - **Top-Bar Quick Menu**: Right-click to pick a mode directly or toggle **Keyboard Shortcuts (On/Off)**, **Focus Follows Mouse (On/Off)**, **Smart Gaps**, **Show Active Hint**, **Retile Workspace**, and **Settings & About…**.
@@ -76,7 +76,7 @@ gnome-extensions enable kelp@studio2201.github.io
 | `Super + G` | Toggle floating mode for the focused window |
 | `Super + Enter` | Enter interactive adjustment mode (`Arrows/HJKL` to move, `Shift + Arrows/HJKL` to resize, `Enter` to apply, `Esc` to cancel) |
 | `Super + M` / `Super + Q` | Toggle maximize / Close focused window (`<Super>m`, `<Super>q`, `<Alt>F4`) |
-| `Super + O` | Toggle split orientation (**Octopus**) or toggle 100% full-width vs progressive `1 -> 1/2 -> 1/3` column width (**Seahorse**) |
+| `Super + O` | Toggle split orientation (**Octopus**) or toggle full-width (minus the peek gutter and outer gap) vs progressive `1 -> 1/2 -> 1/3` column width (**Seahorse**) |
 | `Super + S` | Toggle tabbed stacking (**Octopus**) or full-width column (**Seahorse**) |
 | `Super + Alt + Arrow / H / J / K / L` | Switch to workspace Left / Down / Up / Right |
 | `Super + Alt + Shift + Arrow / H / J / K / L` | Move window to another workspace |

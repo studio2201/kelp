@@ -5,7 +5,8 @@ import Meta from 'gi://Meta';
 import Shell from 'gi://Shell';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import { TILING_MODES } from '../../shell/ui/settings/gsettings.js';
-import { cascade_otter_windows, is_on_active_workspace } from '../../core/engine/tilers.js';
+import { cascade_otter_windows, is_on_active_workspace, ordered_tilable_windows } from '../../core/engine/tilers.js';
+import * as log from '../../core/engine/ecs/events.js';
 import { set_edge_tiling } from '../../shell/window/controller_display.js';
 
 export class Keybindings {
@@ -84,32 +85,6 @@ export class Keybindings {
     }
 }
 
-function ordered_tilable_windows(ext, target = null, focused = ext.focus_window()) {
-    const order = [];
-    if (ext.auto_tiler?.is_seahorse) {
-        const seen = new Set();
-        for (const strip of ext.auto_tiler.strips.values()) {
-            for (const e of strip.cols) {
-                const w = ext.windows.get(e);
-                if (w) {
-                    order.push(w);
-                    seen.add(w);
-                }
-            }
-        }
-        for (const [, w] of ext.windows.iter()) if (!seen.has(w)) order.push(w);
-    } else {
-        order.push(...Array.from(ext.windows.values()).sort((a, b) =>
-            (a.workspace_id() - b.workspace_id()) || (a.meta.get_monitor() - b.meta.get_monitor()) ||
-            (a.rect().x - b.rect().x) || (a.rect().y - b.rect().y)));
-    }
-    if (target !== 'seahorse' && focused && order.indexOf(focused) > 0) {
-        order.splice(order.indexOf(focused), 1);
-        order.unshift(focused);
-    }
-    return order;
-}
-
 export function switch_mode(ext, mode) {
     if (ext._switching_mode) return;
     const target = TILING_MODES.includes(mode) ? mode : 'octopus';
@@ -121,7 +96,8 @@ export function switch_mode(ext, mode) {
     ext._switching_mode = true;
     try {
         const focused = ext.focus_window();
-        const ordered = ordered_tilable_windows(ext, target, focused);
+        const ordered = ordered_tilable_windows(ext);
+        log.debug(`[kelp] switch ${ext.mode} -> ${target} order=${ordered.map((w) => w.entity).join('|')}`);
         if (ext.mode === 'otter') {
             for (const [, win] of ext.windows.iter()) win.floating_rect = win.rect();
         }
