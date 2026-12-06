@@ -3,8 +3,8 @@
 
 import Meta from 'gi://Meta';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
-import * as Ecs from '../ecs/world.js';
-import * as Rect from '../geom/rectangle.js';
+import * as Ecs from '../../../core/engine/ecs/world.js';
+import * as Rect from '../../../core/engine/geom/rectangle.js';
 import {
     move_alongside_stack, move_from_stack, move_auto,
     resize_auto, locate_monitor, accept_tile,

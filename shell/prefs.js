@@ -5,10 +5,10 @@ import Adw from 'gi://Adw';
 import Gdk from 'gi://Gdk';
 import Gtk from 'gi://Gtk';
 import { ExtensionPreferences } from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
-import { FocusPosition } from './engine/geom/focus.js';
+import { FocusPosition } from '../core/engine/geom/focus.js';
 import { format_rgba, parse_rgba, sync_color_across_suite } from './ui/settings/color.js';
 import { ExtensionSettings } from './ui/settings/gsettings.js';
-import { LOG_LEVELS } from './ui/settings/log.js';
+import { LOG_LEVELS } from '../core/ui/settings/log.js';
 import { BORDER_PRESETS, build_about_page, build_shortcuts_page } from './ui/settings/prefs_pages.js';
 
 function make_switch_row(title, subtitle, active, on_toggle) {

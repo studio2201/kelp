@@ -3,7 +3,7 @@
 
 import Clutter from 'gi://Clutter';
 import St from 'gi://St';
-import * as Ecs from '../engine/ecs/world.js';
+import * as Ecs from '../../core/engine/ecs/world.js';
 import {
     INACTIVE_TAB_STYLE,
     active_tab_style,

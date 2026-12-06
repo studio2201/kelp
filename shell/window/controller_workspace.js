@@ -2,9 +2,9 @@
 // Workspace indexing, active/tab-list window queries, and directional focus helpers for `Ext`.
 
 import Meta from 'gi://Meta';
-import * as Ecs from '../engine/ecs/world.js';
-import { cursor_rect } from '../engine/geom/movement.js';
-import { NodeKind } from '../engine/octopus/node.js';
+import * as Ecs from '../../core/engine/ecs/world.js';
+import { cursor_rect } from '../../core/engine/geom/movement.js';
+import { NodeKind } from '../../core/engine/octopus/node.js';
 
 export function active_workspace() {
     const wsm = global.workspace_manager;

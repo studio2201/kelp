@@ -3,8 +3,8 @@
 
 import Meta from 'gi://Meta';
 import Shell from 'gi://Shell';
-import { entity_eq } from '../engine/ecs/world.js';
-import { Rectangle } from '../engine/geom/rectangle.js';
+import { entity_eq } from '../../core/engine/ecs/world.js';
+import { Rectangle } from '../../core/engine/geom/rectangle.js';
 import { WindowBorder, place_cursor_on_rect } from './window_border.js';
 
 // GNOME OS's lock screen (org.openooda.screensaver) is an ordinary NORMAL window

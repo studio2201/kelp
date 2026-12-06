@@ -5,8 +5,8 @@ import Clutter from 'gi://Clutter';
 import Meta from 'gi://Meta';
 import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
-import { FocusPosition } from '../engine/geom/focus.js';
-import { hint_frame_rect, window_hint_visible } from '../engine/geom/workspace.js';
+import { FocusPosition } from '../../core/engine/geom/focus.js';
+import { hint_frame_rect, window_hint_visible } from '../../core/engine/geom/workspace.js';
 
 function hint_style(ext) {
     const width = ext.settings.active_hint_size();
