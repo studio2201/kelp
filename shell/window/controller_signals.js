@@ -5,10 +5,8 @@ import GLib from 'gi://GLib';
 import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import { GrabOp, is_keyboard_op, is_move_op, is_resize_op } from '../../core/engine/geom/focus.js';
-import { Orientation } from '../../core/engine/geom/rectangle.js';
 import { on_active_workspace } from '../../core/engine/geom/focus.js';
-import { NodeKind } from '../../core/engine/octopus/node.js';
-import { cursor_placement } from '../../core/engine/octopus/octopus_tiler.js';
+import { drag_overlay_rect } from '../../core/engine/octopus/octopus_drop.js';
 import { set_log_level } from '../../core/engine/ecs/events.js';
 import {
     attach_display_signals, load_theme, set_gap_inner, set_gap_outer,
@@ -47,48 +45,9 @@ export function on_grab_start(ext, meta_win, op) {
             return GLib.SOURCE_REMOVE;
         }
         const [cursor, monitor] = ext.cursor_status();
-        let attach_to = null;
-        for (const found of ext.windows_at_pointer(cursor, monitor, workspace)) {
-            if (found !== win && ext.auto_tiler.attached.contains(found.entity)) {
-                attach_to = found;
-                break;
-            }
-        }
-        const fork = ext.auto_tiler.get_parent_fork(win.entity);
-        if (!fork) return GLib.SOURCE_CONTINUE;
-        const windowless = ext.auto_tiler.largest_on_workspace(ext, monitor, workspace) === null;
-        if (attach_to === null && fork.left.inner.kind === NodeKind.WINDOW && fork.right?.inner.kind === NodeKind.WINDOW) {
-            const attaching = fork.left.is_window(win.entity)
-                ? fork.right.inner.entity
-                : fork.left.inner.entity;
-            attach_to = ext.windows.get(attaching);
-        }
-        let area = null;
-        let monitor_attachment = false;
-        if (windowless) {
-            area = ext.monitor_work_area(monitor);
-            area.x += ext.gap_outer; area.y += ext.gap_outer;
-            area.width -= ext.gap_outer * 2; area.height -= ext.gap_outer * 2;
-            monitor_attachment = true;
-        } else if (attach_to) {
-            const is_sibling = ext.auto_tiler.windows_are_siblings(win.entity, attach_to.entity);
-            area = win.stack === null && is_sibling ? fork.area : attach_to.meta.get_frame_rect();
-        } else {
-            return GLib.SOURCE_CONTINUE;
-        }
-        const result = monitor_attachment ? null : cursor_placement(ext, area, cursor);
-        if (!result) {
-            ext.set_overlay(area);
-            ext.overlay.visible = true;
-            return GLib.SOURCE_CONTINUE;
-        }
-        const { orientation, swap } = result;
-        const hw = Math.floor(area.width / 2), hh = Math.floor(area.height / 2);
-        const [ox, oy, ow, oh] =
-            orientation === Orientation.HORIZONTAL
-                ? swap ? [area.x, area.y, hw, area.height] : [area.x + hw, area.y, hw, area.height]
-                : swap ? [area.x, area.y, area.width, hh] : [area.x, area.y + hh, area.width, hh];
-        ext.set_overlay({ x: ox, y: oy, width: ow, height: oh });
+        const rect = drag_overlay_rect(ext.auto_tiler, ext, win, cursor, monitor, workspace);
+        if (!rect) return GLib.SOURCE_CONTINUE;
+        ext.set_overlay(rect);
         ext.overlay.visible = true;
         return GLib.SOURCE_CONTINUE;
     });

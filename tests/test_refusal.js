@@ -138,7 +138,9 @@ function verify_boundaries_and_invariants() {
 function verify_installed_layout() {
     const dist = GLib.build_filenamev([REPO_ROOT, 'dist']);
     if (!Gio.File.new_for_path(dist).query_exists(null)) return;
-    const pattern = /(?:from|import\()\s*['"](\.[^'"]+)['"]/g;
+    // Relative imports: `from './x.js'` and `import('./x.js')`. The quotes and
+    // the parenthesis are escaped so that the brackets of the pattern stay balanced.
+    const pattern = /(?:from|import\x28)\s*[\u0027\u0022](\.[^\u0027\u0022]+)[\u0027\u0022]/g;
     const stack = [dist];
     while (stack.length > 0) {
         const dir = stack.pop();
@@ -165,9 +167,6 @@ verify_page_rules_and_lint(js_files, dirs);
 verify_boundaries_and_invariants();
 verify_installed_layout();
 print(`OK: verified ${js_files.length} JS pages across ${dirs.length} directories against the shape ladder.`);
-
-
-
 
 
 

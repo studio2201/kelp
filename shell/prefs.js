@@ -7,45 +7,15 @@ import Gtk from 'gi://Gtk';
 import { ExtensionPreferences } from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 import { FocusPosition } from '../core/engine/geom/focus.js';
 import { format_rgba, parse_rgba } from './ui/settings/gsettings.js';
-import { sync_color_across_suite } from './ui/settings/prefs_pages.js';
 import { ExtensionSettings } from './ui/settings/gsettings.js';
 import { LOG_LEVELS } from '../core/engine/ecs/events.js';
-import { BORDER_PRESETS, build_about_page, build_shortcuts_page } from './ui/settings/prefs_pages.js';
+import {
+    BORDER_PRESETS, build_about_page, build_shortcuts_page, make_combo_row, make_spin_row, make_switch_row,
+    sync_color_across_suite,
+} from './ui/settings/prefs_pages.js';
 
-function make_switch_row(title, subtitle, active, on_toggle) {
-    const row = new Adw.ActionRow({ title, subtitle });
-    const sw = new Gtk.Switch({ active: Boolean(active), valign: Gtk.Align.CENTER });
-    sw.connect('notify::active', () => on_toggle(sw.active));
-    row.add_suffix(sw);
-    row.activatable_widget = sw;
-    return [row, sw];
-}
-
-function make_spin_row(title, subtitle, value, min, max, step, on_change) {
-    const row = new Adw.ActionRow({ title, subtitle });
-    const spin = Gtk.SpinButton.new_with_range(min, max, step);
-    spin.set_value(value);
-    spin.set_valign(Gtk.Align.CENTER);
-    spin.connect('value-changed', () => on_change(spin.get_value_as_int()));
-    row.add_suffix(spin);
-    row.activatable_widget = spin;
-    return [row, spin];
-}
-
-function make_combo_row(title, subtitle, items, active_idx, on_change) {
-    const row = new Adw.ActionRow({ title, subtitle });
-    const combo = new Gtk.ComboBoxText({ valign: Gtk.Align.CENTER });
-    for (const item of items) combo.append_text(item);
-    combo.set_active(Math.max(0, active_idx));
-    combo.connect('changed', () => on_change(combo.get_active()));
-    row.add_suffix(combo);
-    row.activatable_widget = combo;
-    return [row, combo];
-}
-
-function build_tiling_page(ext_settings, settings, signals) {
-    const page = new Adw.PreferencesPage({ title: 'Tiling & Modes', icon_name: 'view-grid-symbolic' });
-    const mode_group = new Adw.PreferencesGroup({
+function build_mode_group(settings) {
+    const group = new Adw.PreferencesGroup({
         title: 'Default Tiling Mode &amp; Behavior',
         description: 'Select your default layout mode and tiling behavior',
     });
@@ -73,10 +43,12 @@ function build_tiling_page(ext_settings, settings, signals) {
         settings.show_skip_taskbar(), (v) => settings.set_show_skip_taskbar(v));
     const [mw_row, mw_spin] = make_spin_row('Max Window Columns / Width (px)', 'Maximum width of tiled windows (0 = unlimited)',
         settings.max_window_width(), 0, 7680, 64, (v) => settings.set_max_window_width(v));
-    for (const r of [mode_row, tile_row, sc_row, sg_row, sn_row, st_row, sk_row, mw_row]) mode_group.add(r);
-    page.add(mode_group);
+    for (const r of [mode_row, tile_row, sc_row, sg_row, sn_row, st_row, sk_row, mw_row]) group.add(r);
+    return { group, mode_ids, mode_combo, tile_sw, sc_sw, sg_sw, sn_sw, st_sw, sk_sw, mw_spin };
+}
 
-    const focus_group = new Adw.PreferencesGroup({
+function build_focus_group(settings) {
+    const group = new Adw.PreferencesGroup({
         title: 'Pointer &amp; Focus Navigation',
         description: 'Configure mouse focus tracking and cursor warping on keyboard navigation',
     });
@@ -85,7 +57,7 @@ function build_tiling_page(ext_settings, settings, signals) {
     const [mcf_row,
         mcf_sw] = make_switch_row('Pointer Follows Active Window',
             'Warp cursor into the newly focused window on keyboard navigation',
-        settings.mouse_cursor_follow(), (v) => settings.set_mouse_cursor_follow(v));
+            settings.mouse_cursor_follow(), (v) => settings.set_mouse_cursor_follow(v));
     const focus_positions = [FocusPosition.TopLeft, FocusPosition.TopRight,
         FocusPosition.BottomLeft, FocusPosition.BottomRight, FocusPosition.Center];
     const [fl_row,
@@ -106,8 +78,18 @@ function build_tiling_page(ext_settings, settings, signals) {
     reset_btn.connect('clicked', () => settings.reset_defaults());
     reset_row.add_suffix(reset_btn);
     reset_row.activatable_widget = reset_btn;
-    for (const r of [ffm_row, mcf_row, fl_row, ll_row, reset_row]) focus_group.add(r);
-    page.add(focus_group);
+    for (const r of [ffm_row, mcf_row, fl_row, ll_row, reset_row]) group.add(r);
+    return { group, ffm_sw, mcf_sw, fl_combo, ll_combo };
+}
+
+function build_tiling_page(ext_settings, settings, signals) {
+    const page = new Adw.PreferencesPage({ title: 'Tiling & Modes', icon_name: 'view-grid-symbolic' });
+    const mode = build_mode_group(settings);
+    page.add(mode.group);
+    const focus = build_focus_group(settings);
+    page.add(focus.group);
+    const { mode_ids, mode_combo, tile_sw, sc_sw, sg_sw, sn_sw, st_sw, sk_sw, mw_spin } = mode;
+    const { ffm_sw, mcf_sw, fl_combo, ll_combo } = focus;
 
     const sync_tiling = () => {
         const next_idx = Math.max(0, mode_ids.indexOf(settings.tiling_mode()));
@@ -137,15 +119,19 @@ function build_tiling_page(ext_settings, settings, signals) {
     return page;
 }
 
-function build_appearance_page(ext_settings, settings, signals) {
-    const page = new Adw.PreferencesPage({ title: 'Appearance & Borders', icon_name: 'applications-graphics-symbolic' });
-    const border_group = new Adw.PreferencesGroup({
+// The index of the border preset that renders to the given CSS colour, or -1.
+function match_preset(color) {
+    return BORDER_PRESETS.findIndex(([, c]) => format_rgba(parse_rgba(c)) === color);
+}
+
+function build_border_group(settings) {
+    const group = new Adw.PreferencesGroup({
         title: 'Active Window Border &amp; Color Presets',
         description: 'Customize the focus border ring and 1-click color presets',
     });
     const [hint_row, hint_sw] = make_switch_row('Show Active Window Border',
         'Draw a high-contrast border around the focused window', settings.active_hint(), (v) => settings.set_active_hint(v));
-    border_group.add(hint_row);
+    group.add(hint_row);
 
     const color_row = new Adw.ActionRow({
         title: 'Active Border Color',
@@ -157,10 +143,9 @@ function build_appearance_page(ext_settings, settings, signals) {
     color_btn.connect('color-set', () => settings.set_hint_color_rgba(color_btn.get_rgba().to_string()));
     color_row.add_suffix(color_btn);
     color_row.activatable_widget = color_btn;
-    border_group.add(color_row);
+    group.add(color_row);
 
     const preset_labels = [...BORDER_PRESETS.map(([label]) => label), 'Custom Color'];
-    const match_preset = (color) => BORDER_PRESETS.findIndex(([, c]) => format_rgba(parse_rgba(c)) === color);
     const init_idx = match_preset(settings.hint_color_rgba());
     const [preset_row, preset_combo] = make_combo_row(
         'Quick Color Presets', 'One-click color presets for your active window border',
@@ -174,7 +159,7 @@ function build_appearance_page(ext_settings, settings, signals) {
             }
         },
     );
-    border_group.add(preset_row);
+    group.add(preset_row);
 
     const sync_row = new Adw.ActionRow({
         title: 'Sync Color Across Suite',
@@ -187,7 +172,7 @@ function build_appearance_page(ext_settings, settings, signals) {
     });
     sync_row.add_suffix(sync_btn);
     sync_row.activatable_widget = sync_btn;
-    border_group.add(sync_row);
+    group.add(sync_row);
 
     const [size_row, size_spin] = make_spin_row('Border Width (px)',
         'Thickness of the active focus border (1–16 px)',
@@ -195,11 +180,13 @@ function build_appearance_page(ext_settings, settings, signals) {
     const [rad_row, rad_spin] = make_spin_row('Border Corner Radius (px)',
         'Corner rounding of the active border (0–32 px)', settings.active_hint_border_radius(), 0, 32, 1,
         (v) => settings.set_active_hint_border_radius(v));
-    border_group.add(size_row);
-    border_group.add(rad_row);
-    page.add(border_group);
+    group.add(size_row);
+    group.add(rad_row);
+    return { group, hint_sw, size_spin, rad_spin, color_btn, preset_combo };
+}
 
-    const gap_group = new Adw.PreferencesGroup({
+function build_gap_group(settings) {
+    const group = new Adw.PreferencesGroup({
         title: 'Workspace Gaps',
         description: 'Configure inner and outer tiling gaps on each workspace',
     });
@@ -207,9 +194,19 @@ function build_appearance_page(ext_settings, settings, signals) {
         'Gap between adjacent tiled windows (0–64 px)', settings.gap_inner(), 0, 64, 2, (v) => settings.set_gap_inner(v));
     const [out_row, out_spin] = make_spin_row('Outer Gap (px)',
         'Gap around the monitor work-area edges (0–64 px)', settings.gap_outer(), 0, 64, 2, (v) => settings.set_gap_outer(v));
-    gap_group.add(in_row);
-    gap_group.add(out_row);
-    page.add(gap_group);
+    group.add(in_row);
+    group.add(out_row);
+    return { group, in_spin, out_spin };
+}
+
+function build_appearance_page(ext_settings, settings, signals) {
+    const page = new Adw.PreferencesPage({ title: 'Appearance & Borders', icon_name: 'applications-graphics-symbolic' });
+    const border = build_border_group(settings);
+    page.add(border.group);
+    const gap = build_gap_group(settings);
+    page.add(gap.group);
+    const { hint_sw, size_spin, rad_spin, color_btn, preset_combo } = border;
+    const { in_spin, out_spin } = gap;
 
     const sync_ui = () => {
         if (hint_sw.active !== settings.active_hint()) hint_sw.active = settings.active_hint();

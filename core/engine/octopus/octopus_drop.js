@@ -19,6 +19,41 @@ export function cursor_placement(ext, area, cursor) {
     return res ? { orientation: res[0], swap: res[1] } : null;
 }
 
+// The overlay rectangle that previews where a dragged window lands: the work
+// area of the monitor, the area of the fork, or the half of that area the
+// cursor picks. Null when the window has no place to land.
+export function drag_overlay_rect(auto_tiler, ext, win, cursor, monitor, workspace) {
+    let attach_to = null;
+    for (const found of ext.windows_at_pointer(cursor, monitor, workspace)) {
+        if (found !== win && auto_tiler.attached.contains(found.entity)) { attach_to = found; break; }
+    }
+    const fork = auto_tiler.get_parent_fork(win.entity);
+    if (!fork) return null;
+    const both_windows = fork.left.inner.kind === node.NodeKind.WINDOW
+        && fork.right?.inner.kind === node.NodeKind.WINDOW;
+    if (attach_to === null && both_windows) {
+        const attaching = fork.left.is_window(win.entity) ? fork.right.inner.entity : fork.left.inner.entity;
+        attach_to = ext.windows.get(attaching);
+    }
+    if (auto_tiler.largest_on_workspace(ext, monitor, workspace) === null) {
+        const area = ext.monitor_work_area(monitor);
+        area.x += ext.gap_outer; area.y += ext.gap_outer;
+        area.width -= ext.gap_outer * 2; area.height -= ext.gap_outer * 2;
+        return area;
+    }
+    if (!attach_to) return null;
+    const is_sibling = auto_tiler.windows_are_siblings(win.entity, attach_to.entity);
+    const area = win.stack === null && is_sibling ? fork.area : attach_to.meta.get_frame_rect();
+    const placement = cursor_placement(ext, area, cursor);
+    if (!placement) return area;
+    const { orientation, swap } = placement;
+    const hw = Math.floor(area.width / 2), hh = Math.floor(area.height / 2);
+    const [ox, oy, ow, oh] = orientation === geom.Orientation.HORIZONTAL
+        ? swap ? [area.x, area.y, hw, area.height] : [area.x + hw, area.y, hw, area.height]
+        : swap ? [area.x, area.y, area.width, hh] : [area.x, area.y + hh, area.width, hh];
+    return { x: ox, y: oy, width: ow, height: oh };
+}
+
 export function attach_swap(auto_tiler, ext, a, b) {
     const a_ent = auto_tiler.attached.get(a), b_ent = auto_tiler.attached.get(b);
     let a_win = ext.windows.get(a), b_win = ext.windows.get(b);
