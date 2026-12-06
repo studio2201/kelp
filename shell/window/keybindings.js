@@ -47,6 +47,8 @@ export class WmOverrides {
         catch (err) { log.warn(`[kelp] the wm override snapshot is unreadable: ${err}`); return {}; }
     }
 
+    _write_snapshot(value) { this.settings.set_string(SNAPSHOT_KEY, JSON.stringify(value)); }
+
     apply() {
         const wm = this._settings(), snapshot = this._snapshot(), originals = {};
         for (const [key, claimed] of Object.entries(CLAIMED)) {
@@ -54,14 +56,18 @@ export class WmOverrides {
             const priorOverride = prior ? prior.filter((accel) => !claimed.includes(accel)) : null;
             // A snapshot left by a session that died keeps the original alive; if
             // the live value is no longer our override, the user changed it.
-            const original = priorOverride && same_accels(live, priorOverride) ? prior : live;
-            originals[key] = original;
-            const next = original.filter((accel) => !claimed.includes(accel));
+            originals[key] = priorOverride && same_accels(live, priorOverride) ? prior : live;
+        }
+        // The snapshot goes down before the first accelerator is touched: if the
+        // session dies half way through, the next enable still knows what the
+        // stock accelerators used to be and can put them back.
+        this._write_snapshot(originals);
+        for (const [key, claimed] of Object.entries(CLAIMED)) {
+            const next = originals[key].filter((accel) => !claimed.includes(accel));
             // Writing the same value rebuilds Mutter's whole binding table.
-            if (!same_accels(live, next)) wm.set_strv(key, next);
+            if (!same_accels(wm.get_strv(key), next)) wm.set_strv(key, next);
         }
         this.originals = originals;
-        this.settings.set_string(SNAPSHOT_KEY, JSON.stringify(originals));
         log.debug(`[kelp] the stock accelerators ${Object.keys(originals).join(',')} are suppressed`);
     }
 
@@ -69,7 +75,7 @@ export class WmOverrides {
         if (!this.originals) return;
         const wm = this._settings();
         for (const [key, value] of Object.entries(this.originals)) wm.set_strv(key, value);
-        this.settings.set_string(SNAPSHOT_KEY, '{}');
+        this._write_snapshot({});
         this.originals = null;
         log.debug('[kelp] the stock accelerators are restored');
     }
