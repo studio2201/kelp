@@ -93,7 +93,7 @@ function build_tiling_page(ext_settings, settings, signals) {
 
     const sync_tiling = () => {
         const next_idx = Math.max(0, mode_ids.indexOf(settings.tiling_mode()));
-        if (mode_combo.get_active() !== next_idx) mode_combo.set_active(next_idx);
+        if (mode_combo.selected !== next_idx) mode_combo.selected = next_idx;
         if (tile_sw.active !== settings.tile_by_default()) tile_sw.active = settings.tile_by_default();
         if (sc_sw.active !== settings.enable_shortcuts()) sc_sw.active = settings.enable_shortcuts();
         if (sg_sw.active !== settings.smart_gaps()) sg_sw.active = settings.smart_gaps();
@@ -102,11 +102,10 @@ function build_tiling_page(ext_settings, settings, signals) {
         if (sk_sw.active !== settings.show_skip_taskbar()) sk_sw.active = settings.show_skip_taskbar();
         if (mw_spin.get_value_as_int() !== settings.max_window_width()) mw_spin.set_value(settings.max_window_width());
         if (ffm_sw.active !== settings.focus_follows_mouse()) ffm_sw.active = settings.focus_follows_mouse();
-        const follow_cursor = settings.mouse_cursor_follow();
-        if (mcf_sw.active !== follow_cursor) mcf_sw.active = follow_cursor;
-        const focus_at = settings.mouse_cursor_focus_location();
-        if (fl_combo.get_active() !== focus_at) fl_combo.set_active(focus_at);
-        if (ll_combo.get_active() !== settings.log_level()) ll_combo.set_active(settings.log_level());
+        if (mcf_sw.active !== settings.mouse_cursor_follow()) mcf_sw.active = settings.mouse_cursor_follow();
+        const loc = settings.mouse_cursor_focus_location();
+        if (fl_combo.selected !== loc) fl_combo.selected = loc;
+        if (ll_combo.selected !== settings.log_level()) ll_combo.selected = settings.log_level();
     };
     const t_keys = [
         'tiling-mode', 'tile-by-default', 'enable-shortcuts', 'smart-gaps', 'snap-to-grid', 'stacking-with-mouse',
@@ -134,16 +133,25 @@ function build_border_group(settings) {
     group.add(hint_row);
 
     const color_row = new Adw.ActionRow({
-        title: 'Active Border Color',
-        subtitle: 'Pick a custom RGBA color or select a color preset below',
+        title: 'Active Border Color', subtitle: 'Pick a custom RGBA color or select a color preset below',
     });
     const rgba = new Gdk.RGBA();
     if (!rgba.parse(settings.hint_color_rgba())) rgba.parse('rgb(255,0,0)');
-    const color_btn = new Gtk.ColorButton({ rgba, use_alpha: true, valign: Gtk.Align.CENTER });
-    color_btn.connect('color-set', () => settings.set_hint_color_rgba(color_btn.get_rgba().to_string()));
-    color_row.add_suffix(color_btn);
-    color_row.activatable_widget = color_btn;
-    group.add(color_row);
+    const color_btn = new Gtk.ColorDialogButton({
+        dialog: new Gtk.ColorDialog({ with_alpha: true }), rgba, valign: Gtk.Align.CENTER,
+    });
+    color_row.add_suffix(color_btn); color_row.activatable_widget = color_btn; group.add(color_row);
+
+    const sync_row = new Adw.ActionRow({
+        title: 'Sync Color Across Suite',
+        subtitle: 'Apply this accent color to all installed Studio 2201 extensions (Coral, Kelp, Reef, Seabed, Shoal)',
+    });
+    const sync_btn = new Gtk.Button({ label: 'Sync Suite Color', valign: Gtk.Align.CENTER, css_classes: ['pill'] });
+    color_btn.connect('notify::rgba', () => {
+        const picked = color_btn.get_rgba();
+        if (picked) settings.set_hint_color_rgba(picked.to_string());
+        sync_btn.set_label('Sync Suite Color');
+    });
 
     const preset_labels = [...BORDER_PRESETS.map(([label]) => label), 'Custom Color'];
     const init_idx = match_preset(settings.hint_color_rgba());
@@ -152,27 +160,17 @@ function build_border_group(settings) {
         preset_labels, init_idx >= 0 ? init_idx : BORDER_PRESETS.length,
         (idx) => {
             if (idx >= 0 && idx < BORDER_PRESETS.length) {
-                const css_color = BORDER_PRESETS[idx][1];
+                const css_color = BORDER_PRESETS[idx][1], next_rgba = new Gdk.RGBA();
                 settings.set_hint_color_rgba(css_color);
-                const next_rgba = new Gdk.RGBA();
                 if (next_rgba.parse(css_color)) color_btn.set_rgba(next_rgba);
+                sync_btn.set_label('Sync Suite Color');
             }
         },
     );
     group.add(preset_row);
 
-    const sync_row = new Adw.ActionRow({
-        title: 'Sync Color Across Suite',
-        subtitle: 'Apply this accent border color to all installed Studio 2201 extensions (Coral, Kelp, Reef, Seabed)',
-    });
-    const sync_btn = new Gtk.Button({ label: 'Sync Suite Color', valign: Gtk.Align.CENTER, css_classes: ['pill'] });
-    sync_btn.connect('clicked', () => {
-        const count = sync_color_across_suite(settings.hint_color_rgba());
-        sync_btn.set_label(`Synced (${count})`);
-    });
-    sync_row.add_suffix(sync_btn);
-    sync_row.activatable_widget = sync_btn;
-    group.add(sync_row);
+    sync_btn.connect('clicked', () => sync_btn.set_label(`Synced (${sync_color_across_suite(settings.hint_color_rgba())})`));
+    sync_row.add_suffix(sync_btn); sync_row.activatable_widget = sync_btn; group.add(sync_row);
 
     const [size_row, size_spin] = make_spin_row('Border Width (px)',
         'Thickness of the active focus border (1–16 px)',
@@ -221,7 +219,7 @@ function build_appearance_page(ext_settings, settings, signals) {
         if (next_rgba.parse(next_color) && !color_btn.get_rgba().equal(next_rgba)) color_btn.set_rgba(next_rgba);
         const next_idx = match_preset(next_color);
         const target_idx = next_idx >= 0 ? next_idx : BORDER_PRESETS.length;
-        if (preset_combo.get_active() !== target_idx) preset_combo.set_active(target_idx);
+        if (preset_combo.selected !== target_idx) preset_combo.selected = target_idx;
     };
     for (const k of ['active-hint',
         'active-hint-size', 'active-hint-border-radius', 'gap-inner', 'gap-outer', 'hint-color-rgba']) {

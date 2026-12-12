@@ -35,14 +35,12 @@ export function make_spin_row(title, subtitle, value, min, max, step, on_change)
 }
 
 export function make_combo_row(title, subtitle, items, active_idx, on_change) {
-    const row = new Adw.ActionRow({ title, subtitle });
-    const combo = new Gtk.ComboBoxText({ valign: Gtk.Align.CENTER });
-    for (const item of items) combo.append_text(item);
-    combo.set_active(Math.max(0, active_idx));
-    combo.connect('changed', () => on_change(combo.get_active()));
-    row.add_suffix(combo);
-    row.activatable_widget = combo;
-    return [row, combo];
+    const row = new Adw.ComboRow({
+        title, subtitle, model: Gtk.StringList.new(items),
+        selected: Math.max(0, active_idx),
+    });
+    row.connect('notify::selected', () => on_change(row.selected));
+    return [row, row];
 }
 
 const SHORTCUT_GROUPS = Object.freeze([
@@ -72,8 +70,8 @@ const SHORTCUT_GROUPS = Object.freeze([
         'Workspaces &amp; Monitors',
         'Navigate and migrate windows across workspaces and multi-monitor setups',
         [
-            ['Switch Workspace (Left / Down / Up / Right)', 'Super + Alt + Arrows / H J K L'],
-            ['Move Window to Workspace', 'Super + Alt + Shift + Arrows / H J K L'],
+            ['Switch Workspace (Left / Down / Up / Right)', 'Super + Ctrl/Alt + Arrows / PageUp/Down'],
+            ['Move Window to Workspace', 'Super + Shift + PageUp/Down  /  Super + Alt + Shift + Arrows'],
             ['Move Window to Another Monitor', 'Ctrl + Super + Shift + Arrows / H J K L'],
         ],
     ],
@@ -81,21 +79,15 @@ const SHORTCUT_GROUPS = Object.freeze([
 
 function add_link_row(group, title, subtitle, button_label, url, fallback_url = null) {
     const row = new Adw.ActionRow({ title, subtitle });
-    const btn = new Gtk.Button({
-        label: button_label,
-        valign: Gtk.Align.CENTER,
-        css_classes: ['pill'],
-    });
+    const btn = new Gtk.Button({ label: button_label, valign: Gtk.Align.CENTER, css_classes: ['pill'] });
     btn.connect('clicked', () => {
-        let ok = false;
-        try {
-            ok = Boolean(Gio.AppInfo.launch_default_for_uri(url, null));
-        } catch (_e) {
-            ok = false;
-        }
-        if (!ok && fallback_url) {
-            try { Gio.AppInfo.launch_default_for_uri(fallback_url, null); } catch (_e2) { /* ignore */ }
-        }
+        const win = btn.get_root?.() ?? null;
+        const launcher = new Gtk.UriLauncher({ uri: url });
+        launcher.launch(win, null, (_l, res) => {
+            try { launcher.launch_finish(res); } catch (_e) {
+                if (fallback_url) new Gtk.UriLauncher({ uri: fallback_url }).launch(win, null, null);
+            }
+        });
     });
     row.add_suffix(btn);
     row.activatable_widget = btn;
@@ -118,7 +110,7 @@ export function build_shortcuts_page() {
             const badge = new Gtk.Label({
                 label: accel_text,
                 valign: Gtk.Align.CENTER,
-                css_classes: ['dim-label', 'monospace'],
+                css_classes: ['dimmed', 'monospace'],
             });
             row.add_suffix(badge);
             group.add(row);
@@ -169,14 +161,14 @@ function add_support_links(group) {
     );
 }
 
-export function build_about_page(version_name = 'v2.8.7') {
+export function build_about_page(version_name = 'v2.8.8') {
     const page = new Adw.PreferencesPage({
         title: 'About & Support',
         icon_name: 'help-about-symbolic',
     });
 
     const header_group = new Adw.PreferencesGroup({
-        title: 'Kelp — Wayland Auto-Tiling for GNOME 45–50',
+        title: 'Kelp — Wayland Auto-Tiling for GNOME 51',
         description: 'Three instant layout modes: Octopus (2D Binary Space Partition), ' +
             'Seahorse (Niri/PaperWM Scrolling Column Strip), and Otter (Manual Floating &amp; Snap).',
     });
@@ -185,7 +177,7 @@ export function build_about_page(version_name = 'v2.8.7') {
         title: 'Kelp Release Version',
         subtitle: 'Zero-subprocess, zero-telemetry Wayland tiling extension for GNOME Shell',
     });
-    const clean_ver = String(version_name || '2.3.1').replace(/^v/, '');
+    const clean_ver = String(version_name || '2.8.8').replace(/^v/, '');
     ver_row.add_suffix(new Gtk.Label({
         label: `v${clean_ver}`, valign: Gtk.Align.CENTER, css_classes: ['monospace'],
     }));
@@ -204,7 +196,7 @@ export function build_about_page(version_name = 'v2.8.7') {
     const support_group = new Adw.PreferencesGroup({
         title: 'Support &amp; Community',
         description: 'If Kelp improves your daily workflow, starring the repository or sponsoring ' +
-            'development helps keep GNOME 45–50 support fast and rock-solid.',
+            'development helps keep GNOME 51 support fast and rock-solid.',
     });
 
     add_support_links(support_group);

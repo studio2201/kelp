@@ -46,17 +46,10 @@ function dialog_has_focus() {
 
 export function ui_group_rect(actor) {
     const group = Main.layoutManager?.uiGroup ?? null;
-    let x = 0;
-    let y = 0;
-    let node = actor;
-    while (node && node !== group) {
-        const [nx, ny] = node.get_transformed_position();
-        x += nx;
-        y += ny;
-        node = node.get_parent();
-    }
+    const [ax, ay] = actor.get_transformed_position();
+    const [gx, gy] = group ? group.get_transformed_position() : [0, 0];
     const [width, height] = actor.get_transformed_size();
-    return { x, y, width, height };
+    return { x: ax - gx, y: ay - gy, width, height };
 }
 
 export class WindowBorder {
@@ -126,6 +119,7 @@ export class WindowBorder {
 
     destroy() {
         if (this.border) {
+            if (this.border.get_parent?.()) Main.layoutManager.removeChrome(this.border);
             this.border.destroy();
             this.border = null;
         }
@@ -175,6 +169,7 @@ export class DialogHint {
 
     destroy() {
         if (this.border) {
+            if (this.border.get_parent?.()) Main.layoutManager.removeChrome(this.border);
             this.border.destroy();
             this.border = null;
         }

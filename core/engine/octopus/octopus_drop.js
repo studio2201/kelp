@@ -61,29 +61,30 @@ export function attach_swap(auto_tiler, ext, a, b) {
     const a_fork = auto_tiler.forest.forks.get(a_ent), b_fork = auto_tiler.forest.forks.get(b_ent);
     if (!a_fork || !b_fork) return;
     const a_stack = a_win.stack, b_stack = b_win.stack;
+    let a_stack_obj = null, b_stack_obj = null;
     if (ext.auto_tiler) {
         if (a_win.stack !== null) {
-            const stack = ext.auto_tiler.forest.stacks.get(a_win.stack);
-            if (stack) {
-                a = stack.active;
+            a_stack_obj = ext.auto_tiler.forest.stacks.get(a_win.stack);
+            if (a_stack_obj) {
+                a = a_stack_obj.active;
                 a_win = ext.windows.get(a);
                 if (!a_win) return;
-                stack.deactivate(a_win);
             }
         }
         if (b_win.stack !== null) {
-            const stack = ext.auto_tiler.forest.stacks.get(b_win.stack);
-            if (stack) {
-                b = stack.active;
+            b_stack_obj = ext.auto_tiler.forest.stacks.get(b_win.stack);
+            if (b_stack_obj) {
+                b = b_stack_obj.active;
                 b_win = ext.windows.get(b);
                 if (!b_win) return;
-                stack.deactivate(b_win);
             }
         }
     }
     const a_fn = a_fork.replace_window(ext, a_win, b_win);
     const b_fn = b_fork.replace_window(ext, b_win, a_win);
     if (!a_fn || !b_fn) return;
+    a_stack_obj?.deactivate(a_win);
+    b_stack_obj?.deactivate(b_win);
     auto_tiler.forest.on_attach(a_ent, b);
     auto_tiler.forest.on_attach(b_ent, a);
     a_fn();

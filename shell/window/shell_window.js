@@ -233,8 +233,11 @@ export class ShellWindow {
     }
 
     wm_class_changed() {
-        if (!this.is_tilable(this.ext) && this.ext.auto_tiler) {
-            this.ext.auto_tiler.detach_window(this.ext, this.entity);
+        if (!this.ext.auto_tiler) return;
+        const tilable = this.is_tilable(this.ext);
+        if (!tilable) this.ext.auto_tiler.detach_window(this.ext, this.entity);
+        else if (!this.ext.auto_tiler.attached.contains(this.entity) && !this.awaiting_first_restack) {
+            this.ext.auto_tiler.auto_tile(this.ext, this, false);
         }
     }
 

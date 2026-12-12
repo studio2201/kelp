@@ -38,9 +38,8 @@ const CLAIMED = Object.freeze({
 });
 const SNAPSHOT_KEY = 'wm-overrides';
 
-function same_accels(a, b) {
-    return a.length === b.length && a.every((v, i) => v === b[i]);
-}
+function norm_accel(s) { return String(s).replace(/<(?:Primary|Ctrl)>/gi, '<Control>'); }
+function same_accels(a, b) { return a.length === b.length && a.every((v, i) => v === b[i]); }
 
 // The snapshot used to be a flat map of the org.gnome.desktop.wm.keybindings
 // keys; it is nested by schema now.
@@ -101,10 +100,10 @@ export class WmOverrides {
             const settings = this._schema(id);
             if (!settings) continue;
             for (const [key, claimed] of Object.entries(keys)) {
-                const live = settings.get_strv(key);
-                const next = live.filter((accel) => !claimed.includes(accel));
+                const live = settings.get_strv(key), norm_set = new Set(claimed.map(norm_accel));
+                const next = live.filter((accel) => !norm_set.has(norm_accel(accel)));
                 const prior = snapshot[id]?.[key];
-                const override = prior ? prior.filter((accel) => !claimed.includes(accel)) : null;
+                const override = prior ? prior.filter((accel) => !norm_set.has(norm_accel(accel))) : null;
                 // our override is still in place: the original stays ours to put back.
                 const ours = prior && override && same_accels(live, override) ? prior : null;
                 if (prior && !ours) delete originals[id]?.[key];
@@ -233,7 +232,7 @@ export function switch_mode(ext, mode) {
         for (const [, win] of ext.windows.iter()) {
             if (win.meta?.minimized) continue;
             const actor = win.meta?.get_compositor_private?.();
-            actor?.[is_on_active_workspace(win, ext) ? 'show' : 'hide']?.();
+            actor?.[target === 'otter' || is_on_active_workspace(win, ext) ? 'show' : 'hide']?.();
         }
         if (ext.auto_tiler) {
             for (const win of ordered) {

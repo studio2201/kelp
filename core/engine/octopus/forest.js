@@ -165,7 +165,7 @@ export class Forest extends Ecs.World {
                         if (w.is_tilable(ext)) ext.auto_tiler.attach_to_workspace(ext, w, [next_mon, ws]);
                         else w.floating_rect = w.rect();
                     }
-                    ext.auto_tiler.update_toplevel(ext, dst_fork, mon, smart_gaps);
+                    ext.auto_tiler.update_toplevel(ext, dst_fork, next_mon, smart_gaps);
                     continue;
                 }
                 fork.monitor = next_mon; fork.workspace = ws; fork.set_toplevel(this, fork_id, new_key, [next_mon, ws]);
@@ -179,7 +179,7 @@ export class Forest extends Ecs.World {
                     else if (n.inner.kind === Node.NodeKind.WINDOW) ext.monitors.insert(n.inner.entity, [next_mon, ws]);
                 }
             }
-            ext.auto_tiler.update_toplevel(ext, fork, mon, smart_gaps);
+            ext.auto_tiler.update_toplevel(ext, fork, next_mon, smart_gaps);
         }
     }
 

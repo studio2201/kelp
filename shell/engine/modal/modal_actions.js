@@ -4,7 +4,6 @@
 import Meta from 'gi://Meta';
 import * as Ecs from '../../../core/engine/ecs/world.js';
 import * as Rect from '../../../core/engine/geom/rectangle.js';
-import * as geom from '../../../core/engine/geom/rectangle.js';
 import { GrabOp } from '../../../core/engine/geom/focus.js';
 import * as Log from '../../../core/engine/ecs/events.js';
 import { ShellWindow } from '../../window/shell_window.js';
@@ -154,11 +153,6 @@ export function move_auto(tiler, ext, focused, move_to, stack_from_left = true) 
         if (move_to instanceof ShellWindow) {
             const stack_info = at.find_stack(move_to.entity);
             if (stack_info) {
-                const [stack_fork, branch] = stack_info;
-                at.detach_window(ext, focused.entity);
-                at.forest.on_attach(stack_fork.entity, focused.entity);
-                at.update_stack(ext, branch.inner);
-                at.tile(ext, stack_fork, stack_fork.area);
                 at.detach_window(ext, focused.entity);
                 at.attach_to_window(ext, move_to, focused, { auto: 0 }, stack_from_left);
                 watching = focused;
@@ -240,7 +234,7 @@ export function locate_monitor(win, direction) {
         if (mon === from) continue;
         const work_area = win.meta.get_work_area_for_monitor(mon);
         if (!work_area || exclude(work_area)) continue;
-        const weight = geom.shortest_side(origin, work_area);
+        const weight = Rect.shortest_side(origin, work_area);
         if (next === null || next[1] > weight) next = [mon, weight, work_area];
     }
     return next ? [next[0], next[2]] : null;

@@ -3,10 +3,9 @@
 
 import Gio from 'gi://Gio';
 import St from 'gi://St';
-import { ExtEvent } from '../../core/engine/ecs/events.js';
+import * as log from '../../core/engine/ecs/events.js';
 import { Rectangle } from '../../core/engine/geom/rectangle.js';
 import { parse_rgba } from '../ui/settings/gsettings.js';
-import * as log from '../../core/engine/ecs/events.js';
 
 export function sync_accent_styles(ext) {
     if (ext.settings?.is_high_contrast?.()) {
@@ -100,20 +99,12 @@ export function set_edge_tiling(ext, enable) {
         if (ext.saved_edge_tiling === undefined) ext.saved_edge_tiling = m.get_boolean('edge-tiling');
         m.set_boolean('edge-tiling', Boolean(enable));
     }
-    const wm = ext.settings.wm;
-    if (wm && wm.settings_schema.has_key('focus-mode') && ext.saved_focus_mode === undefined) {
-        ext.saved_focus_mode = wm.get_string('focus-mode');
-    }
 }
 
 export function restore_edge_tiling(ext) {
     const m = ext.settings?.mutter;
     if (ext.saved_edge_tiling !== undefined && m && m.settings_schema.has_key('edge-tiling')) {
         m.set_boolean('edge-tiling', Boolean(ext.saved_edge_tiling));
-    }
-    const wm = ext.settings?.wm;
-    if (ext.saved_focus_mode !== undefined && wm && wm.settings_schema.has_key('focus-mode')) {
-        wm.set_string('focus-mode', String(ext.saved_focus_mode));
     }
 }
 
@@ -171,7 +162,7 @@ export function sync_seahorse_peeks(ext, strip_id, rects) {
 }
 
 export function attach_display_signals(ext, connect, display) {
-    connect(display, 'window-created', (_d, win) => ext.register(ExtEvent.WindowCreate(win)));
+    connect(display, 'window-created', (_d, win) => ext.register(log.ExtEvent.WindowCreate(win)));
     connect(display, 'restacked', () => {
         const win = ext.focus_window();
         if (win) win.awaiting_first_restack = false;
@@ -189,32 +180,34 @@ export function attach_display_signals(ext, connect, display) {
 export function unload_theme(ext) {
     if (!ext.current_style) return;
     try {
-        const theme = St.ThemeContext.get_for_stage(global.stage).get_theme();
-        if (theme) {
-            theme.unload_stylesheet(ext.current_style);
-        }
+        const theme = ext.current_theme ?? St.ThemeContext.get_for_stage(global.stage).get_theme();
+        theme?.unload_stylesheet(ext.current_style);
     } catch (e) {
         log.debug(`failed to unload theme stylesheet: ${e}`);
     }
     ext.current_style = null;
+    ext.current_theme = null;
 }
 
 export function load_theme(ext) {
-    unload_theme(ext);
+    if (ext._loading_theme) return;
+    ext._loading_theme = true;
     try {
+        unload_theme(ext);
         const style = ext.settings.is_high_contrast()
             ? 'highcontrast.css'
-            : ext.settings.is_dark_shell()
-              ? 'dark.css'
-              : 'light.css';
+            : ext.settings.is_dark_shell() ? 'dark.css' : 'light.css';
         const file = Gio.File.new_for_path(`${ext.path}/ui/${style}`);
         const theme = St.ThemeContext.get_for_stage(global.stage).get_theme();
         if (theme) {
             theme.load_stylesheet(file);
             ext.current_style = file;
+            ext.current_theme = theme;
         }
         sync_accent_styles(ext);
     } catch (e) {
         log.error(`failed to load theme stylesheet: ${e}`);
+    } finally {
+        ext._loading_theme = false;
     }
 }

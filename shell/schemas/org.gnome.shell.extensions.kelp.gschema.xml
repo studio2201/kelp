@@ -247,12 +247,12 @@
 
         <!-- Workspace & Monitor Management -->
         <key type="as" name="kelp-workspace-down">
-            <default><![CDATA[['<Super><Shift>Page_Down','<Super><Ctrl>Down','<Super><Ctrl>j']]]></default>
+            <default><![CDATA[['<Super><Shift>Page_Down','<Super><Alt><Shift>Down','<Super><Alt><Shift>j']]]></default>
             <summary>Move window to the lower workspace</summary>
         </key>
 
         <key type="as" name="kelp-workspace-up">
-            <default><![CDATA[['<Super><Shift>Page_Up','<Super><Ctrl>Up','<Super><Ctrl>k']]]></default>
+            <default><![CDATA[['<Super><Shift>Page_Up','<Super><Alt><Shift>Up','<Super><Alt><Shift>k']]]></default>
             <summary>Move window to the upper workspace</summary>
         </key>
 

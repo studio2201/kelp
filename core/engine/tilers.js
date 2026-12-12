@@ -38,8 +38,7 @@ export function cascade_otter_windows(ext, focused = ext.focus_window?.()) {
         let idx = 0;
         const seen = new Set();
         for (const win of wins) {
-            if (is_on_active_workspace(win, ext)) win.meta?.get_compositor_private?.()?.show?.();
-            else win.meta?.get_compositor_private?.()?.hide?.();
+            win.meta?.get_compositor_private?.()?.show?.();
             const mon = win.meta?.get_monitor?.() ?? 0;
             const area = ext.monitor_work_area(mon);
             const saved = win.floating_rect;

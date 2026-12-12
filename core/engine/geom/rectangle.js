@@ -14,10 +14,6 @@ export const Side = Object.freeze({
     CENTER: 4,
 });
 
-function orientation_as_str(value) {
-    return value === Orientation.HORIZONTAL ? 'Orientation::Horizontal' : 'Orientation::Vertical';
-}
-
 export function round_increment(value, increment) {
     return Math.round(value / increment) * increment;
 }
@@ -141,10 +137,6 @@ function distance([ax, ay], [bx, by]) {
 
 function directional_distance(a, b, side_a, side_b) {
     return distance(point_at(a, side_a), point_at(b, side_b));
-}
-
-function window_distance(win_a, win_b) {
-    return directional_distance(win_a.get_frame_rect(), win_b.get_frame_rect(), Side.CENTER, Side.CENTER);
 }
 
 export function upward_distance(win_a, win_b) {

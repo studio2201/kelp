@@ -39,9 +39,12 @@ function number_entry(label, value_or_options, callback) {
     const text = entry.clutter_text;
     text.set_max_length(3);
     entry.connect('key-release-event', (_actor, event) => {
-        const sym = event.get_key_symbol?.();
-        const code = event.get_key_code?.();
-        if (sym === Clutter.KEY_Return || sym === Clutter.KEY_KP_Enter || code === 36 || code === 104) emit_change();
+        const sym = event.get_key_symbol?.(), code = event.get_key_code?.();
+        if (sym !== Clutter.KEY_Return && sym !== Clutter.KEY_KP_Enter && code !== 36 && code !== 104) {
+            return Clutter.EVENT_PROPAGATE;
+        }
+        emit_change();
+        return Clutter.EVENT_STOP;
     });
     text.connect('key-focus-out', emit_change);
 
@@ -53,8 +56,9 @@ function number_entry(label, value_or_options, callback) {
 
     entry.connect('scroll-event', (_actor, event) => {
         const dir = event.get_scroll_direction();
-        if (dir === Clutter.ScrollDirection.UP) adjust(1);
-        else if (dir === Clutter.ScrollDirection.DOWN) adjust(-1);
+        if (dir === Clutter.ScrollDirection.UP) { adjust(1); return Clutter.EVENT_STOP; }
+        if (dir === Clutter.ScrollDirection.DOWN) { adjust(-1); return Clutter.EVENT_STOP; }
+        return Clutter.EVENT_PROPAGATE;
     });
 
     const dec = new St.Button({ label: '-', style_class: 'button kelp-button', y_align: Clutter.ActorAlign.CENTER });
@@ -177,9 +181,6 @@ export class Indicator {
         const is_ffm = () => this.wm_prefs ? this.wm_prefs.get_string('focus-mode') !== 'click' : false;
         this.focus_follows_mouse = toggle_item(_('Focus Follows Mouse'), is_ffm(), (state) => {
             if (!this.wm_prefs) return;
-            if (ext.saved_focus_mode === undefined) {
-                ext.saved_focus_mode = this.wm_prefs.get_string('focus-mode');
-            }
             this.wm_prefs.set_string('focus-mode', state ? 'sloppy' : 'click');
         });
         if (this.wm_prefs) {

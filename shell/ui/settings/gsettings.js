@@ -186,9 +186,9 @@ export class ExtensionSettings {
     }
 }
 
-const DEFAULT_RGBA = Object.freeze({ red: 255, green: 0, blue: 0, alpha: 1.0 });
+export const DEFAULT_RGBA = Object.freeze({ red: 255, green: 0, blue: 0, alpha: 1.0 });
 
-function clamp_byte(v) {
+export function clamp_byte(v) {
     const n = Number(v);
     if (!Number.isFinite(n)) return 0;
     return Math.max(0, Math.min(255, Math.round(n)));

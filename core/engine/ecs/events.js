@@ -5,7 +5,6 @@ import GLib from 'gi://GLib';
 
 const OK = 1;
 export const ERR = 2;
-const MAX_ERROR_CHAIN_DEPTH = 32;
 
 export function Ok(value) {
     return { kind: OK, value };
@@ -13,38 +12,6 @@ export function Ok(value) {
 
 export function Err(value) {
     return { kind: ERR, value };
-}
-
-class Error {
-    constructor(reason) {
-        this.cause = null;
-        this.reason = reason;
-    }
-
-    context(why) {
-        const error = new Error(why);
-        error.cause = this;
-        return error;
-    }
-
-    *chain() {
-        let current = this;
-        let depth = 0;
-        while (current !== null && depth < MAX_ERROR_CHAIN_DEPTH) {
-            yield current;
-            current = current.cause;
-            depth += 1;
-        }
-    }
-
-    format() {
-        const causes = this.chain();
-        let buffer = causes.next().value.reason;
-        for (const error of causes) {
-            buffer += `\n    caused by: ${error.reason}`;
-        }
-        return `${buffer}\n`;
-    }
 }
 
 export const GlobalEvent = Object.freeze({
@@ -57,27 +24,11 @@ export const GlobalEvent = Object.freeze({
     WindowCreate: 6,
 });
 
-const WindowEvent = Object.freeze({
-    Size: 0,
-    Workspace: 1,
-    Minimize: 2,
-    Maximize: 3,
-    Fullscreen: 4,
-});
-
 export const ExtEvent = Object.freeze({
     Callback: (callback, name) => ({ tag: 1, kind: GlobalEvent.Callback, callback, name }),
     WindowCreate: (window) => ({ tag: 3, kind: GlobalEvent.WindowCreate, window }),
     Global: (event) => ({ tag: 4, kind: event, event }),
 });
-
-function global(event) {
-    return ExtEvent.Global(event);
-}
-
-function window_event(window, event) {
-    return { tag: 2, window, kind: { tag: 2, event } };
-}
 
 export const LOG_LEVELS = Object.freeze({
     OFF: 0,
@@ -100,26 +51,15 @@ export function set_log_level(level) {
     }
 }
 
-/**
- * Returns the active runtime log severity threshold.
- */
-function get_log_level() {
-    return current_log_level;
-}
-
 export function error(text) {
-    console.error(`[Kelp] [ERROR] ${text}`);
+    if (current_log_level >= LOG_LEVELS.ERROR) {
+        console.error(`[Kelp] [ERROR] ${text}`);
+    }
 }
 
 export function warn(text) {
     if (current_log_level >= LOG_LEVELS.WARN) {
         console.warn(`[Kelp] [WARN] ${text}`);
-    }
-}
-
-function info(text) {
-    if (current_log_level >= LOG_LEVELS.INFO) {
-        console.log(`[Kelp] [INFO] ${text}`);
     }
 }
 

@@ -4,10 +4,9 @@
 import GLib from 'gi://GLib';
 import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
-import { GrabOp, is_keyboard_op, is_move_op, is_resize_op } from '../../core/engine/geom/focus.js';
-import { on_active_workspace } from '../../core/engine/geom/focus.js';
+import { GrabOp, is_keyboard_op, is_resize_op, is_move_op, on_active_workspace } from '../../core/engine/geom/focus.js';
 import { drag_overlay_rect } from '../../core/engine/octopus/octopus_drop.js';
-import { set_log_level } from '../../core/engine/ecs/events.js';
+import * as log from '../../core/engine/ecs/events.js';
 import {
     attach_display_signals, load_theme, set_gap_inner, set_gap_outer,
     sync_accent_styles, update_display_configuration, update_scale,
@@ -39,17 +38,23 @@ function on_grab_start(ext, meta_win, op) {
 
     const workspace = ext.active_workspace();
     ext.drag_signal = GLib.timeout_add(GLib.PRIORITY_LOW, 200, () => {
-        ext.overlay.visible = false;
-        if (!win.grab || !ext.auto_tiler || !ext.grab_op || ext.grab_op.entity !== win.entity) {
+        try {
+            ext.overlay.visible = false;
+            if (!win.grab || !ext.auto_tiler || !ext.grab_op || ext.grab_op.entity !== win.entity) {
+                ext.drag_signal = null;
+                return GLib.SOURCE_REMOVE;
+            }
+            const [cursor, monitor] = ext.cursor_status();
+            const rect = drag_overlay_rect(ext.auto_tiler, ext, win, cursor, monitor, workspace);
+            if (!rect) return GLib.SOURCE_CONTINUE;
+            ext.set_overlay(rect);
+            ext.overlay.visible = true;
+            return GLib.SOURCE_CONTINUE;
+        } catch (err) {
+            log.warn(`drag preview error: ${err}`);
             ext.drag_signal = null;
             return GLib.SOURCE_REMOVE;
         }
-        const [cursor, monitor] = ext.cursor_status();
-        const rect = drag_overlay_rect(ext.auto_tiler, ext, win, cursor, monitor, workspace);
-        if (!rect) return GLib.SOURCE_CONTINUE;
-        ext.set_overlay(rect);
-        ext.overlay.visible = true;
-        return GLib.SOURCE_CONTINUE;
     });
     GLib.Source.set_name_by_id(ext.drag_signal, '[kelp] drag-overlay-preview');
 }
@@ -113,6 +118,7 @@ export function attach_controller_signals(ext) {
         ext.retile_workspace();
         ext.show_border_on_focused();
     });
+    connect(stage_ctx, 'changed', () => load_theme(ext));
     connect(display, 'grab-op-begin', (_d, win, op) => on_grab_start(ext, win, op));
     connect(display, 'grab-op-end', (_d, win, op) => on_grab_end(ext, win, op));
     attach_display_signals(ext, connect, display);
@@ -124,7 +130,12 @@ export function attach_controller_signals(ext) {
 
     connect(wsm, 'active-workspace-changed', () => {
         ext.hide_all_borders();
-        ext.auto_tiler?.sync_workspace_visibility?.(ext);
+        if (ext.auto_tiler) ext.auto_tiler.sync_workspace_visibility?.(ext);
+        else {
+            for (const [, w] of ext.windows.iter()) {
+                if (!w.meta?.minimized && on_active_workspace(w, ext)) w.meta?.get_compositor_private?.()?.show?.();
+            }
+        }
         if (ext.auto_tiler?.is_seahorse) ext.auto_tiler.retile_all(ext);
         const win = ext.focus_window();
         // The window focused before the switch may live on the workspace just left.
@@ -200,7 +211,7 @@ function attach_settings_signals(ext, connect) {
     if (s.settings_schema.has_key('hint-color-rgba')) {
         connect(s, 'changed::hint-color-rgba', () => { sync_accent_styles(ext); ext.show_border_on_focused(); });
     }
-    connect(s, 'changed::log-level', () => set_log_level(ext.settings.log_level()));
+    connect(s, 'changed::log-level', () => log.set_log_level(ext.settings.log_level()));
     if (ext.settings.int) {
         connect(ext.settings.int, 'changed::gtk-theme', () => load_theme(ext));
         if (ext.settings.int.settings_schema.has_key('color-scheme')) {

@@ -73,7 +73,7 @@ export class Stack {
         }
         const actor = win.meta.get_compositor_private();
         const group = global.window_group;
-        if (actor && group && this.widgets.tabs.get_parent() === group) {
+        if (actor && group && this.widgets.tabs.get_parent() === group && actor.get_parent() === group) {
             group.set_child_below_sibling(this.widgets.tabs, actor);
         }
     }
@@ -116,12 +116,13 @@ export class Stack {
         this.restack_tabs();
     }
 
-    comp_show(entity, show) {
+    comp_show(entity, show, force = false) {
         const win = this.ext.windows.get(entity);
         if (!win) return;
         const actor = win.meta.get_compositor_private();
         if (!actor) return;
         const on_active_ws =
+            force ||
             this.ext?.should_ignore_workspace?.(this.monitor) ||
             !this.ext?.active_workspace ||
             (win.workspace_id?.() ?? this.workspace) === this.ext.active_workspace();
@@ -244,7 +245,7 @@ export class Stack {
             global.display.disconnect(this.restack);
             this.restack = null;
         }
-        for (const c of this.tabs) { this.tab_disconnect(c); this.comp_show(c.entity, true); }
+        for (const c of this.tabs) { this.tab_disconnect(c); this.comp_show(c.entity, true, true); }
         this.tabs = [];
         if (this.widgets) { this.widgets.tabs.destroy(); this.widgets = null; }
     }

@@ -2,8 +2,7 @@
 // Octopus 2D Binary Space Partitioning (BSP) auto-tiler managing trees, splits, and stacks.
 
 import * as Ecs from '../ecs/world.js';
-import { Ok, Err, ERR } from '../ecs/events.js';
-import * as log from '../../engine/ecs/events.js';
+import * as log from '../ecs/events.js';
 import { Stack } from '../../../shell/ui/stack.js';
 import * as node from './node.js';
 import {
@@ -32,7 +31,6 @@ export class OctopusTiler {
     }
 
     attach_swap(ext, a, b) { attach_swap(this, ext, a, b); }
-
     update_toplevel(ext, fork, monitor, smart_gaps) {
         fork.smart_gapped = smart_gaps && fork.right === null;
         const rect = clamp_toplevel_rect(ext, monitor, fork.smart_gapped);
@@ -83,7 +81,7 @@ export class OctopusTiler {
         if (!win) return;
         const result = this.fetch_mode(ext, win, ignore_focus);
         this.detach_window(ext, win.entity);
-        if (result.kind === ERR) this.attach_to_workspace(ext, win, ext.workspace_id(win));
+        if (result.kind === log.ERR) this.attach_to_workspace(ext, win, ext.workspace_id(win));
         else this.attach_to_window(ext, result.value, win, { auto: 0 });
     }
 
@@ -114,14 +112,16 @@ export class OctopusTiler {
     detach_window(ext, win) {
         this.attached.take_with(win, (prev_fork) => {
             const reflow_fork = this.forest.detach(ext, prev_fork, win);
-            if (reflow_fork) {
-                const fork = reflow_fork[1];
-                if (fork.is_toplevel && ext.settings.smart_gaps() && fork.right === null) {
-                    fork.set_area(ext.monitor_work_area(fork.monitor).clone());
-                    fork.smart_gapped = true;
-                }
-                this.tile(ext, fork, fork.area);
+            if (!reflow_fork) return;
+            const fork = reflow_fork[1];
+            if (fork.is_toplevel && ext.settings.smart_gaps() && fork.right === null) {
+                fork.set_area(clamp_toplevel_rect(ext, fork.monitor, true));
+                fork.smart_gapped = true;
+                const rem = fork.left.inner.kind === node.NodeKind.WINDOW
+                    ? ext.windows.get(fork.left.inner.entity) : null;
+                if (rem) rem.smart_gapped = true;
             }
+            this.tile(ext, fork, fork.area);
         });
     }
 
@@ -163,10 +163,9 @@ export class OctopusTiler {
 
     tile(ext, fork, area) { this.forest.tile(ext, fork, area); }
     toggle_floating(ext) { toggle_floating_window(this, ext); }
-
     toggle_orientation(ext, window) {
         const res = this.toggle_orientation_(ext, window ?? ext.focus_window());
-        if (res.kind === ERR) log.warn(`toggle_orientation: ${res.value}`);
+        if (res.kind === log.ERR) log.warn(`toggle_orientation: ${res.value}`);
     }
 
     toggle_stacking(ext, window) {
@@ -224,23 +223,26 @@ export class OctopusTiler {
     }
 
     fetch_mode(ext, win, ignore_focus = false) {
-        if (ignore_focus || !win) return Err('ignoring focus');
+        if (ignore_focus || !win) return log.Err('ignoring focus');
         const prev = ext.previously_focused(win);
         const onto = prev ? ext.windows.get(prev) : null;
-        if (!onto || Ecs.entity_eq(onto.entity, win.entity)) return Err('no focus window');
+        if (!onto || Ecs.entity_eq(onto.entity, win.entity)) return log.Err('no focus window');
         if (!onto.is_tilable(ext) || onto.meta.minimized || !this.attached.contains(onto.entity))
-            return Err('untilable or unattached');
-        return onto.meta.get_monitor() === win.meta.get_monitor() && onto.workspace_id() === win.workspace_id()
-            ? Ok(onto) : Err('different monitor or workspace');
+            return log.Err('untilable or unattached');
+        const same_ws = ext.should_ignore_workspace?.(win.meta.get_monitor()) ||
+            ext.should_ignore_workspace?.(onto.meta.get_monitor()) ||
+            onto.workspace_id() === win.workspace_id();
+        return onto.meta.get_monitor() === win.meta.get_monitor() && same_ws
+            ? log.Ok(onto) : log.Err('different monitor or workspace');
     }
 
     toggle_orientation_(ext, focused) {
-        if (!focused) return Err('no focused window');
-        if (focused.is_maximized()) return Err('cannot toggle maximized window');
+        if (!focused) return log.Err('no focused window');
+        if (focused.is_maximized()) return log.Err('cannot toggle maximized window');
         const fork_entity = this.attached.get(focused.entity);
         const fork = fork_entity ? this.forest.forks.get(fork_entity) : null;
-        if (!fork) return Err('window is not attached to the tree');
-        if (!fork.right) return Ok(void 0);
+        if (!fork) return log.Err('window is not attached to the tree');
+        if (!fork.right) return log.Ok(void 0);
         fork.toggle_orientation();
         this.forest.measure(ext, fork, fork.area);
         for (const child of this.forest.iter(fork_entity, node.NodeKind.FORK)) {
@@ -248,6 +250,6 @@ export class OctopusTiler {
             if (child_fork) { child_fork.rebalance_orientation(); this.forest.measure(ext, child_fork, child_fork.area); }
         }
         this.forest.arrange(ext, fork.workspace, true);
-        return Ok(void 0);
+        return log.Ok(void 0);
     }
 }

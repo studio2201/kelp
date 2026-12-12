@@ -177,14 +177,14 @@ export function is_move_op(op) {
 }
 
 function current_monitor() {
-    return Rectangle.from_meta(
+    return Geom.Rectangle.from_meta(
         global.display.get_monitor_geometry(global.display.get_current_monitor())
     );
 }
 
 export function cursor_rect() {
     const [x, y] = global.get_pointer();
-    return new Rectangle([x, y, 1, 1]);
+    return new Geom.Rectangle([x, y, 1, 1]);
 }
 
 export const HINT_NONE = 'none';

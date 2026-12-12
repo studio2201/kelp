@@ -3,7 +3,7 @@
 
 import Clutter from 'gi://Clutter';
 import St from 'gi://St';
-import { parse_rgba } from './gsettings.js';
+import { DEFAULT_RGBA, clamp_byte, parse_rgba } from './gsettings.js';
 
 
 export const INACTIVE_TAB_STYLE = null;

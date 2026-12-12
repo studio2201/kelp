@@ -2,10 +2,10 @@
 // Headless behavioural test suite: the extension logic must keep working.
 import GLib from 'gi://GLib';
 import Gio from 'gi://Gio';
-import { SUITE_COLOR_TARGETS, sync_color_across_suite } from '../shell/ui/settings/prefs_pages.js';
-import { ExtensionSettings, TILING_MODES } from '../shell/ui/settings/gsettings.js';
+import { SUITE_COLOR_TARGETS, sync_color_across_suite, BORDER_PRESETS } from '../shell/ui/settings/prefs_pages.js';
+import { DEFAULT_RGBA, ExtensionSettings, TILING_MODES, clamp_byte } from '../shell/ui/settings/gsettings.js';
 import { Config, DEFAULT_FLOAT_RULES, MAX_CONFIG_BYTES } from '../core/ui/settings/float_rules.js';
-import { BORDER_PRESETS } from '../shell/ui/settings/prefs_pages.js';
+import { cursor_rect } from '../core/engine/geom/focus.js';
 import { GLibExecutor, MAX_EVENTS_PER_TICK, WakeupExecutor } from '../core/engine/ecs/events.js';
 import { Arena } from '../core/engine/ecs/world.js';
 import * as Ecs from '../core/engine/ecs/world.js';
@@ -16,6 +16,7 @@ import { Node } from '../core/engine/octopus/node.js';
 import { cascade_otter_windows, is_full_work_area_rect, ordered_tilable_windows,
     snap_otter_window } from '../core/engine/tilers.js';
 import { SeahorseTiler, focus_in_strip, resolve_target } from '../core/engine/seahorse/seahorse_tiler.js';
+import { resize_fork_in_forest } from '../core/engine/octopus/forest_resize.js';
 const REPO_ROOT = Gio.File.new_for_uri(import.meta.url).get_parent().get_parent().get_path();
 function assert(cond, msg) { if (!cond) throw new Error(`Verification failed: ${msg}`); }
 const read = (rel) => new TextDecoder('utf-8').decode(GLib.file_get_contents(GLib.build_filenamev([REPO_ROOT, rel]))[1]);
@@ -66,6 +67,8 @@ function verify_fork_suite(w) {
         Node.window(e_reused), Node.window(e_old), new Rectangle([100, 200, 800, 600]), 0, 0, Orientation.HORIZONTAL);
     const r_right = fk.area_of_right({ gap_inner_half: 2, gap_inner: 4 });
     assert(r_right.x === 502 && r_right.width === 398 && r_right.y === 200, 'fork area_of_right math');
+    const e_other = w.create_entity();
+    assert(fk.replace_window({}, { entity: e_other }, { entity: e_reused }) === null, 'replace_window guards right');
     const fk_small = new Fork(e_reused,
         Node.window(e_reused), Node.window(e_old), new Rectangle([15, 0, 128, 128]), 0, 0, Orientation.HORIZONTAL);
     fk_small.set_ratio(96); const recs = []; fk_small.measure({ forks: new Map() },
@@ -241,8 +244,12 @@ function verify_behavioral_suite() {
     verify_fork_suite(w); const env = make_tiler_env(w);
     verify_seahorse_suite(env); verify_seahorse_delegators(env);
     verify_seahorse_regressions(); verify_seahorse_scroll();
-    verify_wm_overrides(); verify_octopus_suite(env);
-    verify_events_suite();
+    verify_wm_overrides(); verify_octopus_suite(env); verify_events_suite();
+    const prev_g = globalThis.global; globalThis.global = { get_pointer: () => [42, 84] };
+    try { const cr = cursor_rect(); assert(cr.x === 42 && cr.y === 84, 'cursor_rect'); } finally { globalThis.global = prev_g; }
+    const xml = read('shell/schemas/org.gnome.shell.extensions.kelp.gschema.xml');
+    assert(DEFAULT_RGBA.red === 255 && clamp_byte(300) === 255 && !xml.includes("'<Super><Ctrl>Up'") &&
+        !xml.includes("'<Super><Ctrl>Down'") && typeof resize_fork_in_forest === 'function', 'kelp regressions');
 }
 await verify_behavioral_suite();
 print('OK: the headless behavioural suite passed.');

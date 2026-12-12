@@ -65,7 +65,7 @@ export class Fork {
             if (!this.right) return;
             const inner = this.right.inner;
             if (inner.kind === node.NodeKind.WINDOW) {
-                closure = () => { inner.entity = b.entity; };
+                if (Ecs.entity_eq(inner.entity, a.entity)) closure = () => { inner.entity = b.entity; };
             } else if (inner.kind === node.NodeKind.STACK) {
                 const idx = node.stack_find(inner, a.entity);
                 if (idx === null) return;
