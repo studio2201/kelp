@@ -54,7 +54,7 @@ Install with one click in your browser or through **Extension Manager**:
 
 ### Option 2 — Install from GitHub Release `.zip`
 
-Download `kelp@studio2201.github.io.shell-extension.zip` from [**GitHub Releases (`v2.8.7`)**](https://github.com/studio2201/kelp/releases/latest):
+Download `kelp@studio2201.github.io.shell-extension.zip` from [**GitHub Releases (`v2.8.8`)**](https://github.com/studio2201/kelp/releases/latest):
 
 ```bash
 gnome-extensions install --force kelp@studio2201.github.io.shell-extension.zip
@@ -113,7 +113,7 @@ Because GNOME Shell extensions run inside your Wayland compositor process, Kelp 
 - **No background daemons or subprocesses**: Everything runs natively through GNOME Shell's window manager APIs.
 - **No network access or telemetry**: Kelp never connects to the internet.
 - **Zero third-party dependencies**: The extension uses zero `npm` packages and zero external runtime dependencies.
-- **Clean disable & screen-lock behavior**: Disabling the extension or locking your screen cleanly removes all shortcuts, window borders, and signal listeners, and restores your previous Mutter `edge-tiling` and `focus-mode` settings.
+- **Clean disable & screen-lock behavior**: Disabling the extension or locking your screen cleanly removes all shortcuts, window borders, and signal listeners, and restores your previous Mutter `edge-tiling` setting.
 
 ---
 
