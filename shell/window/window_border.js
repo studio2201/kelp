@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Active hint actors: the window border, the modal dialog hint, and the cursor warp helper.
 
-import Clutter from 'gi://Clutter';
 import Meta from 'gi://Meta';
 import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
@@ -37,7 +36,12 @@ function apply_hint_frame(border, ext, rect) {
 
 function destroy_hint_bin(border) {
     if (!border) return null;
-    if (border.get_parent?.()) Main.layoutManager.removeChrome(border);
+    const parent = border.get_parent?.();
+    if (parent && parent === (Main.uiGroup ?? Main.layoutManager?.uiGroup)) {
+        Main.layoutManager.removeChrome(border);
+    } else {
+        parent?.remove_child(border);
+    }
     border.destroy();
     return null;
 }
@@ -184,9 +188,7 @@ export function place_cursor_on_rect(rect, focus_position) {
     }
 
     try {
-        const seat =
-            global.stage?.get_context?.()?.get_backend?.()?.get_default_seat?.() ??
-            Clutter.get_default_backend?.()?.get_default_seat?.();
+        const seat = global.stage?.get_context?.()?.get_backend?.()?.get_default_seat?.();
         if (seat && typeof seat.warp_pointer === 'function') {
             seat.warp_pointer(Math.round(x), Math.round(y));
         }

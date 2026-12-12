@@ -131,7 +131,7 @@ function verify_boundaries_and_invariants() {
         'touch-event', 'icons/kelp-octopus-symbolic.svg', 'icons/kelp-seahorse-symbolic.svg',
         'icons/kelp-otter-symbolic.svg', 'Octopus (2D BSP)', 'Seahorse (Scrolling Columns)',
         'Otter (Floating & Snap)', 'Tiling Mode &amp; Window Control', 'Toggle Maximize / Close Focused Window',
-        'v2.8.9', 'match_preset(', 'Three instant layout modes:', '"name": "Studio 2201: Kelp (Auto-Tiler)"',
+        'v2.8.10', 'match_preset(', 'Three instant layout modes:', '"name": "Studio 2201: Kelp (Auto-Tiler)"',
         'Sync Color Across Suite', 'sync_color_across_suite', 'Select your default layout mode and tiling behavior',
         'Customize the focus border ring and 1-click color presets'];
     for (const req of reqs) assert(combined.includes(req), `Missing invariant: ${req}`);
@@ -210,7 +210,9 @@ function verify_source_guards(js_files) {
         keys.includes("'org.gnome.mutter.keybindings'") && keys.includes("'org.gnome.shell.keybindings'") &&
         keys.includes('Object.entries(snapshot)') && keys.includes('ours ?? live') &&
         keys.indexOf('const prior =') < keys.indexOf('if (same_accels(live, next)) continue;'), 'wm overrides');
-    assert(!cw.includes('focus_step(') && mt.includes('resolve_target(') &&
+    assert(!cw.includes('focus_step(') && mt.includes('resolve_target(') && !xml.includes('show-title') &&
+        shell.includes('is_always_on_all_workspaces()') && shell.includes('this.meta.minimized') &&
+        shell.includes('this.ext.auto_tiler !== null') && cw.includes('layout_rows') && !cw.includes("'hide'") &&
         !xml.includes("'<Super><Ctrl>Up'") && !xml.includes("'<Super><Ctrl>Down'"), 'seahorse core & gschema');
     const empty = /(?:^|\n)\s*(?:async\s+|static\s+|get\s+|set\s+)?[A-Za-z_$][\w$]*\s*\([^)]*\)\s*\{\s*\}/;
     for (const file of js_files) {

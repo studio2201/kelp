@@ -30,7 +30,7 @@ export function toggle_floating_window(tiler, ext) {
     const focused = ext.focus_window();
     if (!focused) return;
     const wm_class = focused.meta?.get_wm_class?.() ?? null, wm_title = focused.meta?.get_title?.() ?? null;
-    const float_except = wm_class !== null && wm_title !== null && ext.conf?.window_shall_float(wm_class, wm_title);
+    const float_except = (wm_class !== null || wm_title !== null) && ext.conf?.window_shall_float(wm_class, wm_title);
     if (float_except) {
         if (ext.contains_tag(focused.entity, Ecs.ForceTile)) {
             ext.delete_tag(focused.entity, Ecs.ForceTile);
@@ -237,4 +237,19 @@ export function resize_column(tiler, ext, delta, target_win = null) {
     }
     tiler.arrange_strip(ext, tiler._strip(ext.workspace_id(win)));
     return true;
+}
+
+export function retile_all(tiler, ext) {
+    const displaced = [];
+    for (const [ent] of tiler.attached.iter()) {
+        const win = ext.windows.get(ent);
+        if (!win || !tiler._is_alive(win) || win.meta?.minimized || !win.is_tilable(ext)) continue;
+        const wid = ext.workspace_id(win), strip = tiler.strips.get(`${wid[0]}:${wid[1]}`);
+        if (!strip || !strip.cols.some((e) => Ecs.entity_eq(e, ent))) displaced.push(win);
+    }
+    for (const strip of Array.from(tiler.strips.values())) tiler.arrange_strip(ext, strip);
+    for (const win of displaced) {
+        ext.monitors?.insert?.(win.entity, ext.workspace_id(win));
+        tiler.auto_tile(ext, win, true);
+    }
 }

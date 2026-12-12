@@ -19,7 +19,7 @@ export function settings_new_schema(schema) {
 }
 
 const BOOL_KEYS = Object.freeze(['active-hint', 'enable-shortcuts', 'mouse-cursor-follow',
-    'show-skip-taskbar', 'show-title', 'smart-gaps', 'snap-to-grid', 'stacking-with-mouse']);
+    'show-skip-taskbar', 'smart-gaps', 'snap-to-grid', 'stacking-with-mouse']);
 
 const UINT_KEYS = Object.freeze(['active-hint-border-radius', 'column-size', 'gap-inner', 'gap-outer',
     'log-level', 'max-window-width', 'mouse-cursor-focus-location', 'row-size']);

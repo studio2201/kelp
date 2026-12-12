@@ -36,7 +36,7 @@ function on_grab_start(ext, meta_win, op) {
         return;
     }
 
-    const workspace = ext.active_workspace();
+    const active_ws = ext.active_workspace();
     ext.drag_signal = GLib.timeout_add(GLib.PRIORITY_LOW, 200, () => {
         try {
             ext.overlay.visible = false;
@@ -45,6 +45,7 @@ function on_grab_start(ext, meta_win, op) {
                 return GLib.SOURCE_REMOVE;
             }
             const [cursor, monitor] = ext.cursor_status();
+            const workspace = ext.should_ignore_workspace(monitor) ? 0 : active_ws;
             const rect = drag_overlay_rect(ext.auto_tiler, ext, win, cursor, monitor, workspace);
             if (!rect) return GLib.SOURCE_CONTINUE;
             ext.set_overlay(rect);
@@ -198,6 +199,8 @@ function attach_settings_signals(ext, connect) {
         ext.indicator?.smart_gaps?.setToggleState(ext.settings.smart_gaps());
         ext.retile_workspace();
     });
+    connect_if_key(s, 'max-window-width', () => ext.retile_workspace());
+    connect_if_key(s, 'show-skip-taskbar', () => ext.reload_config());
     connect(s, 'changed::active-hint', () => {
         ext.indicator?.active_hint?.setToggleState(ext.settings.active_hint());
         ext.show_border_on_focused();

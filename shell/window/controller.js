@@ -114,6 +114,10 @@ export class Ext extends Ecs.World {
     on_destroy(entity) {
         const win = this.windows.get(entity);
         if (!win) return;
+        if (this.tiler) {
+            if (Ecs.entity_eq(this.tiler.window, entity)) this.tiler.exit(this);
+            else if (Ecs.entity_eq(this.tiler.swap_window, entity)) this.tiler.swap_window = null;
+        }
         this.size_signals_unblock(win);
         this._remove_signal(win.restack_sig, true);
         win.restack_sig = null;
@@ -204,6 +208,7 @@ export class Ext extends Ecs.World {
         this.conf.reload();
         if (!this.auto_tiler) return;
         for (const [, win] of this.windows.iter()) {
+            if (win.meta?.minimized) continue;
             if (!win.is_tilable(this)) this.auto_tiler.detach_window(this, win.entity);
             else if (!this.auto_tiler.attached.contains(win.entity)) this.auto_tiler.auto_tile(this, win, false);
         }

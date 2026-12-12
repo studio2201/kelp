@@ -123,8 +123,10 @@ export function sync_seahorse_peeks(ext, strip_id, rects) {
     const active = strip_id[1] === ext.active_workspace() || ext.should_ignore_workspace(strip_id[0]);
     let has_fs = false;
     if (ext.windows) {
+        const ignore_ws = ext.should_ignore_workspace?.(strip_id[0]);
         for (const [, w] of ext.windows.iter()) {
-            if (!w.meta?.minimized && w.meta?.is_fullscreen?.() && w.meta.get_monitor?.() === strip_id[0]) {
+            if (w.meta?.minimized || !w.meta?.is_fullscreen?.()) continue;
+            if (w.meta.get_monitor?.() === strip_id[0] && (ignore_ws || w.workspace_id?.() === strip_id[1])) {
                 has_fs = true;
                 break;
             }
@@ -159,7 +161,7 @@ export function sync_seahorse_peeks(ext, strip_id, rects) {
                 reactive: true,
                 can_focus: false,
             });
-            btn.connect('clicked', () => ext.auto_tiler?.focus_step?.(ext, delta, true));
+            btn.connect('clicked', () => ext.auto_tiler?.focus_step?.(ext, delta, true, strip_id));
             global.window_group.add_child(btn);
             pair[side] = btn;
         }

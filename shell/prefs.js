@@ -122,6 +122,9 @@ function build_tiling_page(ext_settings, settings, signals) {
     bind_sync(ext_settings, ['tiling-mode', 'tile-by-default', 'enable-shortcuts', 'smart-gaps',
         'snap-to-grid', 'stacking-with-mouse', 'show-skip-taskbar', 'max-window-width',
         'mouse-cursor-follow', 'mouse-cursor-focus-location', 'log-level'], sync_tiling, signals);
+    if (settings.wm?.settings_schema?.has_key('focus-mode')) {
+        signals.push([settings.wm, settings.wm.connect('changed::focus-mode', sync_tiling)]);
+    }
     return page;
 }
 

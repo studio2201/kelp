@@ -39,10 +39,11 @@ function find_drop_target(auto_tiler, ext, win, cursor, monitor, workspace) {
 // area of the monitor, the area of the fork, or the half of that area the
 // cursor picks. Null when the window has no place to land.
 export function drag_overlay_rect(auto_tiler, ext, win, cursor, monitor, workspace) {
-    const target = find_drop_target(auto_tiler, ext, win, cursor, monitor, workspace);
+    const ws = ext.should_ignore_workspace?.(monitor) ? 0 : workspace;
+    const target = find_drop_target(auto_tiler, ext, win, cursor, monitor, ws);
     if (!target) return null;
     const { fork, attach_to } = target;
-    if (auto_tiler.largest_on_workspace(ext, monitor, workspace) === null) {
+    if (auto_tiler.largest_on_workspace(ext, monitor, ws) === null) {
         const area = ext.monitor_work_area(monitor);
         area.x += ext.gap_outer;
         area.y += ext.gap_outer;
@@ -131,7 +132,7 @@ export function unstack_window(auto_tiler, ext, fork, win, toggled = false) {
 
 export function on_drop(auto_tiler, ext, win, via_overview = false) {
     const [cursor, monitor] = ext.cursor_status();
-    const workspace = ext.active_workspace();
+    const workspace = ext.should_ignore_workspace?.(monitor) ? 0 : ext.active_workspace();
     if (win.rect().contains(cursor)) via_overview = false;
     const attach_mon = () => {
         const attach_to = auto_tiler.largest_on_workspace(ext, monitor, workspace);

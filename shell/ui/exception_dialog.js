@@ -70,11 +70,8 @@ const OverviewDialog = GObject.registerClass(
                 add_rule();
             });
 
-            const box_orient = 'orientation' in St.BoxLayout.prototype
-                ? { orientation: Clutter.Orientation.VERTICAL }
-                : { vertical: true };
             this.list = new St.BoxLayout({
-                ...box_orient,
+                orientation: Clutter.Orientation.VERTICAL,
                 style_class: 'kelp-exceptions-list',
             });
 
@@ -188,7 +185,7 @@ export class ExceptionDialog {
                     let cur = global.stage.get_actor_at_pos(Clutter.PickMode.ALL, x, y);
                     let picked = null, inside_dialog = false;
                     for (let depth = 0; cur && depth < 16; depth += 1) {
-                        if (this.dialog && (cur === this.dialog || cur === this.dialog.dialogLayout)) {
+                        if (this.dialog && cur === this.dialog.dialogLayout) {
                             inside_dialog = true;
                             break;
                         }
@@ -212,7 +209,10 @@ export class ExceptionDialog {
                 });
                 this.picker_signals.push(sig);
             },
-            () => this.cleanup_picker(),
+            () => {
+                this.dialog = null;
+                this.cleanup_picker();
+            },
         );
     }
 

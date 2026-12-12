@@ -3,7 +3,7 @@
 
 import * as Ecs from '../ecs/world.js';
 import * as log from '../ecs/events.js';
-import { toggle_floating_window } from '../tilers.js';
+import { is_on_active_workspace, toggle_floating_window } from '../tilers.js';
 import * as node from './node.js';
 import { attach_swap, on_drop, unstack_window } from './octopus_drop.js';
 
@@ -50,8 +50,9 @@ export class OctopusTiler {
     }
 
     attach_to_monitor(ext, win, workspace_id, smart_gaps) {
-        const rect = clamp_toplevel_rect(ext, workspace_id[0], smart_gaps);
-        const [entity, fork] = this.forest.create_toplevel(win.entity, rect.clone(), workspace_id);
+        const id = ext.should_ignore_workspace?.(workspace_id[0]) ? [workspace_id[0], 0] : workspace_id;
+        const rect = clamp_toplevel_rect(ext, id[0], smart_gaps);
+        const [entity, fork] = this.forest.create_toplevel(win.entity, rect.clone(), id);
         this.forest.on_attach(entity, win.entity);
         fork.smart_gapped = smart_gaps;
         win.smart_gapped = smart_gaps;
@@ -91,14 +92,24 @@ export class OctopusTiler {
         else this.attach_to_window(ext, result.value, win, { auto: 0 });
     }
 
+    _show_active_unstacked(ext) {
+        for (const [, win] of ext.windows.iter()) {
+            if (win.stack === null && !win.meta?.minimized && is_on_active_workspace(win, ext)) {
+                win.stack_Previously_hidden = false;
+                win.meta?.get_compositor_private?.()?.show?.();
+            }
+        }
+    }
     overview_show(ext, showing) {
         if (!showing) {
             this.sync_workspace_visibility(ext);
             return;
         }
+        this._show_active_unstacked(ext);
         for (const s of this.forest.stacks.values()) s.sync_visibility?.(true);
     }
-    sync_workspace_visibility(_ext) {
+    sync_workspace_visibility(ext) {
+        this._show_active_unstacked(ext);
         for (const s of this.forest.stacks.values()) {
             s.sync_visibility?.(false);
             s.auto_activate?.();
@@ -142,7 +153,8 @@ export class OctopusTiler {
     }
 
     largest_on_workspace(ext, monitor, workspace) {
-        const toplevel = this.forest.find_toplevel([monitor, workspace]);
+        const ws = ext.should_ignore_workspace?.(monitor) ? 0 : workspace;
+        const toplevel = this.forest.find_toplevel([monitor, ws]);
         return toplevel ? this.forest.largest_window_on(ext, toplevel) : null;
     }
 
@@ -164,12 +176,8 @@ export class OctopusTiler {
 
     toggle_orientation(ext, window) {
         const focused = window ?? ext.focus_window();
-        if (!focused) {
-            log.warn('toggle_orientation: no focused window');
-            return;
-        }
-        if (focused.is_maximized()) {
-            log.warn('toggle_orientation: cannot toggle maximized window');
+        if (!focused || focused.is_maximized()) {
+            log.warn(focused ? 'toggle_orientation: cannot toggle maximized window' : 'toggle_orientation: no focused window');
             return;
         }
         const fork_entity = this.attached.get(focused.entity);

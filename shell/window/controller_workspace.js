@@ -51,7 +51,8 @@ export function cursor_status() {
 }
 
 export function* windows_at_pointer(ext, cursor, monitor, workspace) {
-    for (const entity of ext.monitors.find((m) => m[0] === monitor && m[1] === workspace)) {
+    const ignore_ws = should_ignore_workspace(ext, monitor);
+    for (const entity of ext.monitors.find((m) => m[0] === monitor && (ignore_ws || m[1] === workspace))) {
         const win = ext.windows.with(entity, (w) => {
             if (w.stack_Previously_hidden || w.meta.minimized || w.meta.get_compositor_private()?.visible === false) {
                 return null;
@@ -144,9 +145,14 @@ export function move_window_to_workspace(ext, direction) {
     if (!win || !wsm) return;
     const current_ws = win.meta.get_workspace();
     if (!current_ws) return;
-    let target_ws = current_ws.get_neighbor(direction);
+    let dir = direction;
+    if (wsm.layout_rows !== -1) {
+        if (dir === Meta.MotionDirection.UP) dir = Meta.MotionDirection.LEFT;
+        else if (dir === Meta.MotionDirection.DOWN) dir = Meta.MotionDirection.RIGHT;
+    }
+    let target_ws = current_ws.get_neighbor(dir);
     if (!target_ws || target_ws === current_ws) {
-        const last = direction === Meta.MotionDirection.DOWN || direction === Meta.MotionDirection.RIGHT;
+        const last = dir === Meta.MotionDirection.DOWN || dir === Meta.MotionDirection.RIGHT;
         if (last && current_ws.index() === wsm.get_n_workspaces() - 1) {
             target_ws = wsm.append_new_workspace(false, global.get_current_time());
         } else {
@@ -176,10 +182,12 @@ export function switch_mode(ext, mode) {
         set_edge_tiling(ext, target === 'otter');
         ext.indicator?.sync_mode(target);
         ext.keybindings.sync(ext);
-        for (const [, win] of ext.windows.iter()) {
-            if (win.meta?.minimized) continue;
-            const actor = win.meta?.get_compositor_private?.();
-            actor?.[target === 'otter' || is_on_active_workspace(win, ext) ? 'show' : 'hide']?.();
+        if (target !== 'seahorse') {
+            for (const [, win] of ext.windows.iter()) {
+                if (win.meta?.minimized) continue;
+                win.stack_Previously_hidden = false;
+                win.meta?.get_compositor_private?.()?.show?.();
+            }
         }
         if (ext.auto_tiler) {
             for (const win of ordered) {

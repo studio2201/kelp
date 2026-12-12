@@ -178,30 +178,34 @@ export function resize_fork_in_forest(forest, ext, child_e, crect, mov, shrunk) 
     }
     const src_node = forest.forks.get(child_e);
     if (!src_node) return;
-    let is_left = false;
-    let depth = 0;
+    let is_left = false, matched = false, depth = 0;
     while (parent !== null && depth < MAX_PARENT_DEPTH) {
         depth += 1;
         child = forest.forks.get(parent);
         if (!child) break;
         is_left = child.left.is_fork(child_e);
         if (child.area.contains(crect)) {
+            let hit = false;
             if ((mov & UP) !== 0) {
-                if (shrunk ? child.area.y + child.area.height > src_node.area.y + src_node.area.height
-                    : !child.is_horizontal() && !is_left) break;
+                hit = shrunk ? child.area.y + child.area.height > src_node.area.y + src_node.area.height
+                    : !child.is_horizontal() && !is_left;
             } else if ((mov & DOWN) !== 0) {
-                if (shrunk ? child.area.y < src_node.area.y : !child.is_horizontal() && is_left) break;
+                hit = shrunk ? child.area.y < src_node.area.y : !child.is_horizontal() && is_left;
             } else if ((mov & LEFT) !== 0) {
-                if (shrunk ? child.area.x + child.area.width > src_node.area.x + src_node.area.width
-                    : child.is_horizontal() && !is_left) break;
+                hit = shrunk ? child.area.x + child.area.width > src_node.area.x + src_node.area.width
+                    : child.is_horizontal() && !is_left;
             } else if ((mov & RIGHT) !== 0) {
-                if (shrunk ? child.area.x < src_node.area.x : child.is_horizontal() && is_left) break;
+                hit = shrunk ? child.area.x < src_node.area.x : child.is_horizontal() && is_left;
+            }
+            if (hit) {
+                matched = true;
+                break;
             }
         }
         child_e = parent;
         parent = forest.parents.get(child_e);
     }
-    if (!child) return;
+    if (!matched || !child) return;
     const length = child.is_horizontal()
         ? (is_left ? crect.x + crect.width - child.area.x : crect.x - child.area.x)
         : (is_left ? crect.y + crect.height - child.area.y : Math.max(32, Math.round(crect.y - child.area.y)));

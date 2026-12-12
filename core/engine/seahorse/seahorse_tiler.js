@@ -5,14 +5,10 @@ import * as Ecs from '../ecs/world.js';
 import * as log from '../ecs/events.js';
 import {
     _sync_scroll, arrange_strip, auto_tile, is_on_active_workspace,
-    resize_column, strip_viewport, toggle_floating_window,
+    resize_column, retile_all, strip_viewport, toggle_floating_window,
 } from '../tilers.js';
 
-function strip_delta(direction) {
-    if (direction === 'left') return -1;
-    if (direction === 'right') return 1;
-    return null;
-}
+const strip_delta = (d) => (d === 'left' ? -1 : (d === 'right' ? 1 : null));
 
 export function focus_in_strip(ext, direction) {
     const delta = strip_delta(direction);
@@ -39,7 +35,7 @@ export class SeahorseTiler {
     resize_column(ext, delta, target_win = null) { return resize_column(this, ext, delta, target_win); }
     toggle_floating(ext) { toggle_floating_window(this, ext); }
     toggle_stacking(ext, win) { this.toggle_orientation(ext, win); }
-    retile_all(ext) { for (const strip of this.strips.values()) this.arrange_strip(ext, strip); }
+    retile_all(ext) { retile_all(this, ext); }
     _entity_key(entity) { return `${entity[0]}:${entity[1]}`; }
     _weight(entity) { return this.ratios.get(this._entity_key(entity)) ?? 1.0; }
     _is_alive(w) { return Boolean(w && w.actor_exists?.() !== false && !w.meta?.in_destruction?.()); }
@@ -137,12 +133,12 @@ export class SeahorseTiler {
         this.arrange_strip(ext, strip);
     }
 
-    focus_step(ext, delta, peek = false) {
+    focus_step(ext, delta, peek = false, strip_id = null) {
         const win = ext.focus_window();
-        const wid = win ? ext.workspace_id(win) : [ext.active_monitor?.() ?? 0, ext.active_workspace?.() ?? 0];
+        const wid = strip_id ?? (win ? ext.workspace_id(win) : [ext.active_monitor?.() ?? 0, ext.active_workspace?.() ?? 0]);
         const strip = this._strip(wid), n = strip.cols.length;
         if (n === 0) return false;
-        if (win) {
+        if (win && (!strip_id || (ext.workspace_id(win)[0] === wid[0] && ext.workspace_id(win)[1] === wid[1]))) {
             const cur = strip.cols.findIndex((e) => Ecs.entity_eq(e, win.entity));
             if (cur !== -1) strip.active = cur;
         }
@@ -216,7 +212,10 @@ export class SeahorseTiler {
 
     sync_workspace_visibility(ext) {
         ext.clear_seahorse_peeks?.();
-        for (const [, win] of ext.windows.iter()) if (!is_on_active_workspace(win, ext)) this._hide_actor(win);
+        for (const [ent] of this.attached.iter()) {
+            const win = ext.windows.get(ent);
+            if (win && !is_on_active_workspace(win, ext)) this._hide_actor(win);
+        }
         this.retile_all(ext);
     }
 
@@ -227,14 +226,15 @@ export class SeahorseTiler {
             return;
         }
         ext.clear_seahorse_peeks?.();
-        for (const [, win] of ext.windows.iter()) {
-            if (is_on_active_workspace(win, ext)) win.meta?.get_compositor_private?.()?.show?.();
+        for (const [ent] of this.attached.iter()) {
+            const win = ext.windows.get(ent);
+            if (win && is_on_active_workspace(win, ext)) win.meta?.get_compositor_private?.()?.show?.();
         }
     }
 
     destroy(ext) {
         ext.clear_seahorse_peeks?.();
-        for (const [, win] of ext.windows.iter()) this._show_actor(win, ext, false);
+        for (const [ent] of this.attached.iter()) this._show_actor(ext.windows.get(ent), ext, false);
         this.strips.clear();
         this.full_width.clear();
         this.ratios.clear();

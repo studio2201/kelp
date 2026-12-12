@@ -192,6 +192,7 @@ export class ModalTiler {
     }
     accept(ext) { accept_tile(this, ext); }
     exit(ext) {
+        this.swap_window = null;
         if (!this.window) return;
         this.window = null;
         if (ext.overlay) ext.overlay.visible = false;

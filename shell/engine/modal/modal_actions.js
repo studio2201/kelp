@@ -53,9 +53,9 @@ function detach_into_fork(tiler, ext, [fork, branch, is_left], focused, orientat
     tiler.overlay_watch(ext, focused);
 }
 
-export function move_alongside_stack(tiler, ext, [fork, branch, is_left], focused, direction) {
+export function move_alongside_stack(tiler, ext, [_fork, branch, _is_left], focused, direction) {
     if (!ext.auto_tiler) return;
-    reset_smart_gap_area(ext, fork);
+    const target_entity = branch.inner.entities.find((e) => !Ecs.entity_eq(e, focused.entity));
     const { HORIZONTAL, VERTICAL } = Rect.Orientation;
     const axes = new Map([
         [Direction.Left, [HORIZONTAL, false]], [Direction.Right, [HORIZONTAL, true]],
@@ -64,7 +64,13 @@ export function move_alongside_stack(tiler, ext, [fork, branch, is_left], focuse
     const [orientation, reverse] = axes.get(direction) ?? [VERTICAL, true];
     Node.stack_remove(ext.auto_tiler.forest, branch.inner, focused.entity);
     ext.auto_tiler.detach_window(ext, focused.entity);
-    detach_into_fork(tiler, ext, [fork, branch, is_left], focused, orientation, reverse);
+    const fresh = target_entity ? ext.auto_tiler.find_stack(target_entity) : null;
+    if (!fresh) {
+        ext.auto_tiler.attach_to_workspace(ext, focused, ext.workspace_id(focused));
+        return;
+    }
+    reset_smart_gap_area(ext, fresh[0]);
+    detach_into_fork(tiler, ext, fresh, focused, orientation, reverse);
 }
 
 export function move_from_stack(tiler, ext, [fork, branch, is_left], focused, direction, force_detach = false) {
@@ -209,11 +215,11 @@ export function locate_monitor(win, direction) {
     const n_monitors = global.display.get_n_monitors();
     const { UP, DOWN, LEFT } = Meta.DisplayDirection;
     const probes = new Map([
-        [UP, [[ref.x + ref.width / 2, ref.y], (r) => r.y > ref.y]],
-        [DOWN, [[ref.x + ref.width / 2, ref.y + ref.height], (r) => r.y < ref.y]],
-        [LEFT, [[ref.x, ref.y + ref.height / 2], (r) => r.x > ref.x]],
+        [UP, [[ref.x + ref.width / 2, ref.y], (r) => r.y >= ref.y]],
+        [DOWN, [[ref.x + ref.width / 2, ref.y + ref.height], (r) => r.y <= ref.y]],
+        [LEFT, [[ref.x, ref.y + ref.height / 2], (r) => r.x >= ref.x]],
     ]);
-    const [origin, exclude] = probes.get(direction) ?? [[ref.x + ref.width, ref.y + ref.height / 2], (r) => r.x < ref.x];
+    const [origin, exclude] = probes.get(direction) ?? [[ref.x + ref.width, ref.y + ref.height / 2], (r) => r.x <= ref.x];
     let next = null;
     for (let mon = 0; mon < n_monitors; mon += 1) {
         if (mon === from) continue;

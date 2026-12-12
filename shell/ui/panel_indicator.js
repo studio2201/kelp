@@ -12,7 +12,7 @@ import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import { settings_new_schema } from './settings/gsettings.js';
 import { focus_direction } from '../window/controller_workspace.js';
 
-function number_entry(label, { value, min = 0, max = 128 }, callback) {
+function number_entry(label, { value, min = 0, max = 128, get_current = null }, callback) {
     const entry = new St.Entry({
         text: String(value),
         input_purpose: Clutter.InputContentPurpose.NUMBER,
@@ -36,7 +36,11 @@ function number_entry(label, { value, min = 0, max = 128 }, callback) {
         apply_val(entry.get_text());
         return Clutter.EVENT_STOP;
     });
-    text.connect('key-focus-out', () => apply_val(entry.get_text()));
+    text.connect('key-focus-out', () => {
+        const raw = entry.get_text();
+        if (get_current && raw === String(get_current())) return;
+        apply_val(raw);
+    });
     const adjust = (delta) => apply_val(parseInt(entry.get_text(), 10) + delta);
     entry.connect('scroll-event', (_actor, event) => {
         const dir = event.get_scroll_direction();
@@ -191,10 +195,11 @@ export class Indicator {
         this.active_hint = toggle_item(_('Show Active Hint'),
             ext.settings.active_hint(), (v) => ext.settings.set_active_hint(v));
         this.smart_gaps = toggle_item(_('Smart Gaps'), ext.settings.smart_gaps(), (v) => ext.settings.set_smart_gaps(v));
-        const [gap_item, gap_entry] = number_entry(_('Gaps'), { value: ext.settings.gap_inner(), min: 0, max: 64 }, (v) => {
-            ext.settings.set_gap_inner(v);
-            ext.settings.set_gap_outer(v);
-        });
+        const [gap_item, gap_entry] = number_entry(_('Gaps'),
+            { value: ext.settings.gap_inner(), min: 0, max: 64, get_current: () => ext.settings.gap_inner() }, (v) => {
+                ext.settings.set_gap_inner(v);
+                ext.settings.set_gap_outer(v);
+            });
         this.entry_gaps = gap_entry;
         const [size_item, size_entry] = number_entry(_('Active Hint Thickness'),
             { value: ext.settings.active_hint_size(), min: 1, max: 16 }, (v) => ext.settings.set_active_hint_size(v));

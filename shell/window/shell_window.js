@@ -2,6 +2,7 @@
 // Mutter Meta.Window wrapper (`ShellWindow`) bridging ECS entities to GNOME Shell window actors.
 
 import Meta from 'gi://Meta';
+import Mtk from 'gi://Mtk';
 import { entity_eq } from '../../core/engine/ecs/world.js';
 import { Rectangle } from '../../core/engine/geom/rectangle.js';
 import { WindowBorder, place_cursor_on_rect } from './window_border.js';
@@ -59,11 +60,16 @@ export class ShellWindow {
         connect('notify::fullscreen', () => {
             this.update_border_layout();
             if (this.meta.is_fullscreen()) {
-                this.ext.clear_seahorse_peeks?.();
+                if (this.ext.auto_tiler?.is_seahorse) {
+                    const wid = this.ext.workspace_id(this);
+                    const strip = this.ext.auto_tiler.strips.get(`${wid[0]}:${wid[1]}`);
+                    if (strip) this.ext.auto_tiler.arrange_strip(this.ext, strip);
+                    else this.ext.sync_seahorse_peeks?.(wid, null);
+                }
                 for (const s of this.ext.auto_tiler?.forest?.stacks?.values?.() ?? []) s.sync_visibility?.();
             } else {
                 this.ext.on_window_changed(this);
-                this.ext.retile_workspace();
+                if (this.ext.auto_tiler !== null) this.ext.retile_workspace();
             }
         });
     }
@@ -89,12 +95,13 @@ export class ShellWindow {
     }
 
     is_maximized() {
-        if (typeof this.meta.is_maximized === 'function') return Boolean(this.meta.is_maximized());
-        return Boolean(this.meta.maximized_horizontally || this.meta.maximized_vertically);
+        return Boolean(this.meta.is_maximized());
     }
 
     is_tilable(ext) {
-        if (ext.contains_tag(this.entity, 1) || this.meta.is_on_all_workspaces?.()) return false;
+        if (ext.contains_tag(this.entity, 1) || this.meta.minimized || this.meta.is_always_on_all_workspaces()) {
+            return false;
+        }
         if (this.meta.get_window_type() !== Meta.WindowType.NORMAL) return false;
         if (is_screen_lock_window(this.meta)) return false;
         if (this.meta.is_override_redirect() || this.meta.get_transient_for() !== null) return false;
@@ -111,8 +118,7 @@ export class ShellWindow {
     }
 
     unmaximize() {
-        if (this.meta.unmaximize.length === 0) this.meta.unmaximize();
-        else this.meta['unmaximize'](Meta.MaximizeFlags.BOTH);
+        this.meta.unmaximize();
     }
 
     move(ext, rect, on_complete) {
@@ -122,7 +128,13 @@ export class ShellWindow {
             return;
         }
         const clone = Rectangle.from_meta(rect);
-        const work_area = ext.monitor_work_area(this.meta.get_monitor());
+        const mtk_rect = new Mtk.Rectangle({
+            x: Math.round(clone.x), y: Math.round(clone.y),
+            width: Math.max(1, Math.round(clone.width)), height: Math.max(1, Math.round(clone.height)),
+        });
+        let target_mon = global.display?.get_monitor_index_for_rect?.(mtk_rect) ?? -1;
+        if (target_mon < 0) target_mon = this.meta.get_monitor();
+        const work_area = ext.monitor_work_area(target_mon);
         if (work_area) clone.clamp(work_area);
         const x = Math.round(clone.x), y = Math.round(clone.y);
         const w = Math.max(1, Math.round(clone.width)), h = Math.max(1, Math.round(clone.height));
@@ -130,6 +142,10 @@ export class ShellWindow {
         this.target_rect = new Rectangle([x, y, w, h]);
         this.hide_border();
         ext.size_signals_block(this);
+        if (target_mon !== this.meta.get_monitor()) {
+            ext.monitors.insert(this.entity, [target_mon, this.workspace_id()]);
+            this.meta.move_to_monitor(target_mon);
+        }
         if (this.is_maximized()) this.unmaximize();
 
         const apply = () => {
@@ -179,6 +195,10 @@ export class ShellWindow {
     }
 
     window_changed() {
+        if (this.meta.minimized) {
+            this.target_rect = null;
+            return;
+        }
         const r = this.rect(), t = this.target_rect;
         if (t && Math.abs(r.x - t.x) <= 4 && Math.abs(r.y - t.y) <= 4 &&
             Math.abs(r.width - t.width) <= 4 && Math.abs(r.height - t.height) <= 4) {
@@ -206,15 +226,15 @@ export class ShellWindow {
         if (nw !== this.known_workspace) {
             this.known_workspace = nw;
             this.ext.monitors.insert(this.entity, [this.meta.get_monitor(), nw]);
-            if (this.ext.auto_tiler && this.is_tilable(this.ext)) {
+            if (this.ext.auto_tiler && !this.meta.minimized && this.is_tilable(this.ext)) {
                 this.ext.auto_tiler.auto_tile(this.ext, this, false);
             }
         }
-        this.update_border_layout();
+        if (!this.meta.minimized) this.update_border_layout();
     }
 
     wm_class_changed() {
-        if (!this.ext.auto_tiler) return;
+        if (!this.ext.auto_tiler || this.meta.minimized) return;
         const tilable = this.is_tilable(this.ext);
         if (!tilable) this.ext.auto_tiler.detach_window(this.ext, this.entity);
         else if (!this.ext.auto_tiler.attached.contains(this.entity) && !this.awaiting_first_restack) {
