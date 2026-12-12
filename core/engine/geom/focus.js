@@ -12,29 +12,25 @@ export const FocusPosition = Object.freeze({
 });
 
 export class FocusSelector {
-    select(ext, direction, window) {
+    select(ext, pred, dist, window) {
         window = window ?? ext.focus_window();
-        if (window) {
-            const window_list = ext.active_window_list();
-            return select_nearest(direction, window, window_list);
-        }
-        return null;
+        return window ? select_nearest(window, ext.active_window_list(), pred, dist) : null;
     }
 
     down(ext, window) {
-        return this.select(ext, (f, ws) => select_direction(f, ws, (r, fr) => r.y > fr.y, Geom.downward_distance), window);
+        return this.select(ext, (r, fr) => r.y > fr.y, Geom.downward_distance, window);
     }
 
     left(ext, window) {
-        return this.select(ext, (f, ws) => select_direction(f, ws, (r, fr) => r.x < fr.x, Geom.leftward_distance), window);
+        return this.select(ext, (r, fr) => r.x < fr.x, Geom.leftward_distance, window);
     }
 
     right(ext, window) {
-        return this.select(ext, (f, ws) => select_direction(f, ws, (r, fr) => r.x > fr.x, Geom.rightward_distance), window);
+        return this.select(ext, (r, fr) => r.x > fr.x, Geom.rightward_distance, window);
     }
 
     up(ext, window) {
-        return this.select(ext, (f, ws) => select_direction(f, ws, (r, fr) => r.y < fr.y, Geom.upward_distance), window);
+        return this.select(ext, (r, fr) => r.y < fr.y, Geom.upward_distance, window);
     }
 }
 
@@ -46,16 +42,20 @@ function is_visible_candidate(win) {
     );
 }
 
-function select_nearest(windows_fn, focused, window_list) {
-    const array = windows_fn(focused, window_list);
-    return array.length > 0 ? array[0] : null;
-}
-
-function select_direction(focused, windows, pred, dist) {
+function select_nearest(focused, windows, pred, dist) {
     const fr = focused.meta.get_frame_rect();
-    return windows
-        .filter((win) => is_visible_candidate(win) && pred(win.meta.get_frame_rect(), fr))
-        .sort((a, b) => dist(a.meta, focused.meta) - dist(b.meta, focused.meta));
+    let best = null, best_d = Infinity;
+    for (const win of windows) {
+        if (win === focused || !is_visible_candidate(win)) continue;
+        const r = win.meta.get_frame_rect();
+        if (!pred(r, fr)) continue;
+        const d = dist(r, fr);
+        if (d < best_d) {
+            best_d = d;
+            best = win;
+        }
+    }
+    return best;
 }
 
 export const Movement = Object.freeze({
@@ -122,10 +122,6 @@ export function cursor_rect() {
     return new Geom.Rectangle([x, y, 1, 1]);
 }
 
-export const HINT_NONE = 'none';
-export const HINT_WINDOW = 'window';
-export const HINT_DIALOG = 'dialog';
-
 export function on_active_workspace(win, ext) {
     if (!win || win.meta?.minimized) return false;
     const active = ext?.active_workspace?.();
@@ -142,12 +138,6 @@ export function on_active_workspace(win, ext) {
 export function window_hint_visible(win, ext) {
     if (!win || !ext?.settings?.active_hint?.()) return false;
     return on_active_workspace(win, ext);
-}
-
-export function hint_target(dialog_focused, window_visible) {
-    if (dialog_focused) return HINT_DIALOG;
-    if (window_visible) return HINT_WINDOW;
-    return HINT_NONE;
 }
 
 export function hint_frame_rect(rect, offset) {

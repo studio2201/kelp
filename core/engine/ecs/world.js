@@ -104,10 +104,6 @@ export class World {
         return this.free_slots.length;
     }
 
-    get length() {
-        return this.capacity - this.free;
-    }
-
     tags(entity) {
         return this.tags_[entity[0]];
     }

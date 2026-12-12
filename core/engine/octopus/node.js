@@ -121,7 +121,7 @@ export class Node {
                 this.inner.rect.y += size * 6;
                 this.inner.rect.height -= size * 6;
                 for (const entity of this.inner.entities) record(entity, parent, this.inner.rect);
-                tiler.stack_updates?.push([this.inner, parent]);
+                tiler.stack_updates?.push(this.inner);
                 break;
             }
         }

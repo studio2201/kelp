@@ -19,40 +19,34 @@ export class Forest extends Ecs.World {
             toplevel: new Map(), requested: new Map(), stack_updates: [],
             forks: this.register_storage(), parents: this.register_storage(), stacks: new Arena(),
             on_attach: () => {}, on_detach: () => {},
+            _record: (e, _p, a) => this.requested.set(e, a),
         });
     }
 
-    measure(ext, fork, area) { fork.measure(this, ext, area, this.on_record()); }
-    connect_on_attach(callback) {
-        this.on_attach = callback;
-        return this;
-    }
-    connect_on_detach(callback) {
-        this.on_detach = callback;
-        return this;
-    }
-    on_record() { return (e, p, a) => this.record(e, p, a); }
-    record(entity, parent, rect) { this.requested.set(entity, { parent, rect }); }
+    measure(ext, fork, area) { fork.measure(this, ext, area, this._record); }
+    connect_on_attach(callback) { return ((this.on_attach = callback), this); }
+    connect_on_detach(callback) { return ((this.on_detach = callback), this); }
+    on_record() { return this._record; }
     detach(ext, fork_entity, window) { return detach_from_forest(this, ext, fork_entity, window); }
     reassign_to_parent(child, reassign) { reassign_to_parent(this, child, reassign); }
 
-    tile(ext, fork, area, ignore_reset = true) {
+    tile(ext, fork, area) {
         this.measure(ext, fork, area);
-        this.arrange(ext, fork.workspace, ignore_reset);
+        this.arrange(ext);
     }
 
-    arrange(ext, _workspace, _ignore_reset = false) {
-        for (const [entity, r] of this.requested) {
+    arrange(ext) {
+        for (const [entity, rect] of this.requested) {
             const window = ext.windows.get(entity);
             if (!window) continue;
-            window.planned_rect = r.rect;
+            window.planned_rect = rect;
             const is_tiler = ext.tiler.window && Ecs.entity_eq(ext.tiler.window, entity);
-            move_window(ext, window, r.rect, () => {
+            move_window(ext, window, rect, () => {
                 if (is_tiler) ext.set_overlay(window.rect());
             });
         }
         this.requested.clear();
-        for (const [stack] of this.stack_updates.splice(0)) ext.auto_tiler?.update_stack(ext, stack);
+        for (const stack of this.stack_updates.splice(0)) ext.auto_tiler?.update_stack(ext, stack);
     }
 
     attach_stack(ext, stack, fork, new_entity, stack_from_left) {
@@ -72,7 +66,10 @@ export class Forest extends Ecs.World {
 
     attach_window(ext, onto_entity, new_entity, place_by, stack_from_left) {
         const right_node = Node.Node.window(new_entity);
-        for (const [entity, fork] of this.forks.iter()) {
+        const hint = ext.auto_tiler?.attached?.get(onto_entity);
+        const hint_fork = hint ? this.forks.get(hint) : null;
+        const candidates = hint_fork ? [[hint, hint_fork]] : this.forks.iter();
+        for (const [entity, fork] of candidates) {
             for (const side of ['left', 'right']) {
                 const branch = fork[side];
                 if (!branch) continue;
@@ -106,11 +103,26 @@ export class Forest extends Ecs.World {
         return [entity, fork];
     }
 
+    _clear_subtree(root) {
+        const forks = [], stacks = [], wins = [];
+        for (const n of this.iter(root)) {
+            if (n.inner.kind === Node.NodeKind.FORK) forks.push(n.inner.entity);
+            else if (n.inner.kind === Node.NodeKind.STACK) {
+                stacks.push(n.inner.idx);
+                wins.push(...n.inner.entities);
+            } else if (n.inner.kind === Node.NodeKind.WINDOW) wins.push(n.inner.entity);
+        }
+        for (const idx of stacks) this.stacks.remove(idx)?.destroy();
+        for (const we of wins) this.on_detach(we);
+        for (const fe of forks) this.delete_entity(fe);
+        this.delete_entity(root);
+    }
+
     create_toplevel(window, area, id) {
         const key = `${id[0]}:${id[1]}`, prev = this.find_toplevel(id);
-        if (prev) this.delete_entity(prev);
+        if (prev) this._clear_subtree(prev);
         const [entity, fork] = this.create_fork(Node.Node.window(window), null, area, id[1], id[0]);
-        fork.set_toplevel(this, entity, key, id);
+        fork.set_toplevel(this, entity, key);
         return [entity, fork];
     }
 
@@ -118,14 +130,14 @@ export class Forest extends Ecs.World {
         const fork = this.forks.remove(entity);
         if (fork && fork.is_toplevel) {
             const key = fork.toplevel_key ?? `${fork.monitor}:${fork.workspace}`, cur = this.toplevel.get(key);
-            if (cur && Ecs.entity_eq(cur[0], entity)) this.toplevel.delete(key);
+            if (cur && Ecs.entity_eq(cur, entity)) this.toplevel.delete(key);
         }
         super.delete_entity(entity);
     }
 
     find_toplevel([src_mon, src_work]) {
         const entry = this.toplevel.get(`${src_mon}:${src_work}`);
-        return entry && this.forks.get(entry[0]) ? entry[0] : null;
+        return entry && this.forks.get(entry) ? entry : null;
     }
 
     _merge_toplevel(ext, fork_id, dst_fork, next_mon, ws, smart_gaps) {
@@ -148,7 +160,7 @@ export class Forest extends Ecs.World {
 
     remap_toplevels(ext, n_monitors, n_ws, workareas_only = false) {
         const smart_gaps = ext.settings.smart_gaps();
-        for (const [old_key, [fork_id]] of Array.from(this.toplevel.entries())) {
+        for (const [old_key, fork_id] of Array.from(this.toplevel.entries())) {
             const fork = this.forks.get(fork_id);
             if (!fork) {
                 this.toplevel.delete(old_key);
@@ -159,13 +171,13 @@ export class Forest extends Ecs.World {
             const next_mon = workareas_only ? fork.monitor : mon, new_key = `${next_mon}:${ws}`;
             if (new_key !== old_key) {
                 this.toplevel.delete(old_key);
-                const existing = this.toplevel.get(new_key), dst_fork = existing ? this.forks.get(existing[0]) : null;
-                if (dst_fork && !Ecs.entity_eq(existing[0], fork_id)) {
+                const existing = this.toplevel.get(new_key), dst_fork = existing ? this.forks.get(existing) : null;
+                if (dst_fork && !Ecs.entity_eq(existing, fork_id)) {
                     this._merge_toplevel(ext, fork_id, dst_fork, next_mon, ws, smart_gaps);
                     continue;
                 }
                 Object.assign(fork, { monitor: next_mon, workspace: ws });
-                fork.set_toplevel(this, fork_id, new_key, [next_mon, ws]);
+                fork.set_toplevel(this, fork_id, new_key);
                 for (const n of this.iter(fork_id)) {
                     const cf = n.inner.kind === Node.NodeKind.FORK ? this.forks.get(n.inner.entity) : null;
                     const st = n.inner.kind === Node.NodeKind.STACK ? this.stacks.get(n.inner.idx) : null;
@@ -203,7 +215,7 @@ export class Forest extends Ecs.World {
         const compare = (e) => {
             const win = ext.windows.get(e);
             if (!win || !win.is_tilable(ext)) return;
-            const r = this.requested.get(e)?.rect ?? win.planned_rect ?? win.rect(), size = r.width * r.height;
+            const r = this.requested.get(e) ?? win.planned_rect ?? win.rect(), size = r.width * r.height;
             if (size >= largest_size) {
                 largest_size = size;
                 largest_window = win;

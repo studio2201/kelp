@@ -37,19 +37,28 @@ function on_grab_start(ext, meta_win, op) {
     }
 
     const active_ws = ext.active_workspace();
+    let last_rect = null;
     ext.drag_signal = GLib.timeout_add(GLib.PRIORITY_LOW, 200, () => {
         try {
-            ext.overlay.visible = false;
             if (!win.grab || !ext.auto_tiler || !ext.grab_op || ext.grab_op.entity !== win.entity) {
+                ext.overlay.visible = false;
                 ext.drag_signal = null;
                 return GLib.SOURCE_REMOVE;
             }
             const [cursor, monitor] = ext.cursor_status();
             const workspace = ext.should_ignore_workspace(monitor) ? 0 : active_ws;
             const rect = drag_overlay_rect(ext.auto_tiler, ext, win, cursor, monitor, workspace);
-            if (!rect) return GLib.SOURCE_CONTINUE;
-            ext.set_overlay(rect);
-            ext.overlay.visible = true;
+            if (!rect) {
+                ext.overlay.visible = false;
+                last_rect = null;
+                return GLib.SOURCE_CONTINUE;
+            }
+            if (!last_rect || last_rect.x !== rect.x || last_rect.y !== rect.y ||
+                last_rect.width !== rect.width || last_rect.height !== rect.height) {
+                last_rect = { x: rect.x, y: rect.y, width: rect.width, height: rect.height };
+                ext.set_overlay(rect);
+            }
+            if (!ext.overlay.visible) ext.overlay.visible = true;
             return GLib.SOURCE_CONTINUE;
         } catch (err) {
             log.warn(`drag preview error: ${err}`);
@@ -138,7 +147,6 @@ export function attach_controller_signals(ext) {
                 if (!w.meta?.minimized && on_active_workspace(w, ext)) w.meta?.get_compositor_private?.()?.show?.();
             }
         }
-        if (ext.auto_tiler?.is_seahorse) ext.auto_tiler.retile_all(ext);
         const win = ext.focus_window();
         // The window focused before the switch may live on the workspace just left.
         const prev = ext.prev_focused[1] ? ext.windows.get(ext.prev_focused[1]) : null;
@@ -146,38 +154,30 @@ export function attach_controller_signals(ext) {
         if (win && on_active_workspace(win, ext)) ext.on_focused(win);
     });
 
-    if (Main.overview) {
-        connect(Main.overview, 'showing', () => {
-            ext.exit_modes();
-            ext.hide_all_borders();
-            ext.auto_tiler?.overview_show?.(ext, true);
-        });
-        connect(Main.overview, 'hiding', () => {
-            ext.auto_tiler?.overview_show?.(ext, false);
-            const win = ext.focus_window();
-            if (win) ext.on_focused(win);
-        });
-    }
-
-    if (Main.sessionMode) {
-        connect(Main.sessionMode, 'updated', () => {
-            if (Main.sessionMode.isLocked) ext.exit_modes();
-        });
-    }
+    connect(Main.overview, 'showing', () => {
+        ext.exit_modes();
+        ext.hide_all_borders();
+        ext.auto_tiler?.overview_show?.(ext, true);
+    });
+    connect(Main.overview, 'hiding', () => {
+        ext.auto_tiler?.overview_show?.(ext, false);
+        const win = ext.focus_window();
+        if (win) ext.on_focused(win);
+    });
+    connect(Main.sessionMode, 'updated', () => {
+        if (Main.sessionMode.isLocked) ext.exit_modes();
+    });
 
     attach_settings_signals(ext, connect);
 }
 
 function attach_settings_signals(ext, connect) {
     const s = ext.settings.ext;
-    const connect_if_key = (obj, key, cb) => {
-        if (obj?.settings_schema?.has_key(key)) connect(obj, `changed::${key}`, cb);
-    };
     connect(s, 'changed::enable-shortcuts', () => {
         ext.keybindings.sync(ext);
         ext.indicator?.shortcuts?.setToggleState(ext.settings.enable_shortcuts());
     });
-    connect_if_key(s, 'tiling-mode', () => ext.set_mode(ext.settings.tiling_mode()));
+    connect(s, 'changed::tiling-mode', () => ext.set_mode(ext.settings.tiling_mode()));
     connect(s, 'changed::tile-by-default', () => {
         if (ext.settings.tile_by_default()) {
             if (ext.mode === 'otter') ext.set_mode('octopus');
@@ -189,44 +189,47 @@ function attach_settings_signals(ext, connect) {
         const gap = ext.settings.gap_inner();
         set_gap_inner(ext, gap);
         ext.indicator?.entry_gaps?.set_text(String(gap));
-        ext.retile_workspace();
+        if (!ext._batch_retile) ext.retile_workspace();
     });
     connect(s, 'changed::gap-outer', () => {
         set_gap_outer(ext, ext.settings.gap_outer());
-        ext.retile_workspace();
+        if (!ext._batch_retile) ext.retile_workspace();
     });
     connect(s, 'changed::smart-gaps', () => {
         ext.indicator?.smart_gaps?.setToggleState(ext.settings.smart_gaps());
         ext.retile_workspace();
     });
-    connect_if_key(s, 'max-window-width', () => ext.retile_workspace());
-    connect_if_key(s, 'show-skip-taskbar', () => ext.reload_config());
+    connect(s, 'changed::max-window-width', () => ext.retile_workspace());
+    connect(s, 'changed::show-skip-taskbar', () => ext.reload_config());
     connect(s, 'changed::active-hint', () => {
         ext.indicator?.active_hint?.setToggleState(ext.settings.active_hint());
         ext.show_border_on_focused();
     });
     connect(s, 'changed::active-hint-border-radius', () => {
         ext.indicator?.border_radius?.set_text(String(ext.settings.active_hint_border_radius()));
+        ext.invalidate_hint_style();
         ext.show_border_on_focused();
     });
-    connect_if_key(s, 'active-hint-size', () => {
+    connect(s, 'changed::active-hint-size', () => {
         ext.indicator?.border_size?.set_text(String(ext.settings.active_hint_size()));
+        ext.invalidate_hint_style();
         ext.show_border_on_focused();
     });
-    connect_if_key(s, 'hint-color-rgba', () => {
+    connect(s, 'changed::hint-color-rgba', () => {
         sync_accent_styles(ext);
+        ext.invalidate_hint_style();
         ext.show_border_on_focused();
     });
     connect(s, 'changed::log-level', () => log.set_log_level(ext.settings.log_level()));
-    if (ext.settings.int) {
-        connect(ext.settings.int, 'changed::gtk-theme', () => load_theme(ext));
-        connect_if_key(ext.settings.int, 'color-scheme', () => load_theme(ext));
-    }
-    connect_if_key(ext.settings.a11y, 'high-contrast', () => load_theme(ext));
+    if (ext.settings.int) connect(ext.settings.int, 'changed::color-scheme', () => load_theme(ext));
+    if (ext.settings.a11y) connect(ext.settings.a11y, 'changed::high-contrast', () => {
+        load_theme(ext);
+        ext.invalidate_hint_style();
+        ext.show_border_on_focused();
+    });
 }
 
 export function await_first_restack(ext, sw) {
-    if (!global.display) return;
     const entry = [global.display, 0];
     entry[1] = global.display.connect('restacked', () => {
         ext._remove_signal(entry, true);

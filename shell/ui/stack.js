@@ -4,6 +4,7 @@
 import Clutter from 'gi://Clutter';
 import St from 'gi://St';
 import * as Ecs from '../../core/engine/ecs/world.js';
+import { is_on_active_workspace } from '../../core/engine/tilers.js';
 import { text_color_for_css } from './settings/color.js';
 
 const TAB_HEIGHT = 24;
@@ -22,25 +23,25 @@ function active_tab_style(ext) {
 
 function create_stack_tab(stack, window, active_style) {
     const ext = stack.ext, entity = window.entity;
-    const label = new St.Label({ text: window.title() || window.name(ext) || 'Window', y_align: Clutter.ActorAlign.CENTER });
+    const label = new St.Label({ text: window.title() || window.name() || 'Window', y_align: Clutter.ActorAlign.CENTER });
     const button = new St.Button({
         reactive: true, can_focus: true, track_hover: true, x_expand: true,
         style_class: 'kelp-tab', style: active_style, child: label,
     });
     const entry = {
-        active: true, entity, button, signals: [],
-        window_changed: null, urgency_changed: null, attention_changed: null, hint_signal: null,
+        active: true, entity, meta: window.meta, button, signals: [],
+        window_changed: null, urgency_changed: null, attention_changed: null,
     };
     entry.signals.push(button.connect('clicked', () => {
         stack.activate(entity);
         const win = ext.windows.get(entity);
         if (win) {
-            win.activate(ext, false);
+            win.activate(false);
             ext.on_focused(win);
         }
     }));
     entry.window_changed = window.meta.connect('notify::title', () => {
-        label.set_text(window.title() || window.name(ext) || 'Window');
+        label.set_text(window.title() || window.name() || 'Window');
     });
     const on_urgency = () => {
         if (window.meta.demands_attention || window.meta.urgent) {
@@ -50,10 +51,6 @@ function create_stack_tab(stack, window, active_style) {
     };
     entry.urgency_changed = window.meta.connect('notify::urgent', on_urgency);
     entry.attention_changed = window.meta.connect('notify::demands-attention', on_urgency);
-    entry.hint_signal = ext.settings.ext.connect('changed::hint-color-rgba', () => {
-        stack.active_style = active_tab_style(ext);
-        if (entry.active) button.style = stack.active_style;
-    });
     return entry;
 }
 
@@ -64,14 +61,25 @@ export class Stack {
             rect: null, restack: null, active_style: active_tab_style(ext),
             widgets: { tabs: new St.BoxLayout({ style_class: 'kelp-stack', reactive: true, x_expand: true }) },
         });
-        if (global.window_group) global.window_group.add_child(this.widgets.tabs);
-        if (global.display) this.restack = global.display.connect('restacked', () => this.restack_tabs());
+        global.window_group.add_child(this.widgets.tabs);
+        this.restack = global.display.connect('restacked', () => this.restack_tabs());
+        this.hint_signal = ext.settings.ext.connect('changed::hint-color-rgba', () => {
+            this.active_style = active_tab_style(this.ext);
+            const active_tab = this.tabs[this.active_id];
+            const meta = active_tab ? (active_tab.meta ?? this.ext.windows.get(active_tab.entity)?.meta) : null;
+            if (active_tab?.active && !meta?.urgent && !meta?.demands_attention) {
+                active_tab.button.style = this.active_style;
+            }
+        });
+    }
+
+    on_active_workspace() {
+        return this.ext.should_ignore_workspace(this.monitor) || this.workspace === this.ext.active_workspace();
     }
 
     sync_visibility(overview_visible = false) {
         if (!this.widgets) return;
-        const on_active_ws = this.ext?.should_ignore_workspace?.(this.monitor) ||
-            !this.ext?.active_workspace || this.workspace === this.ext.active_workspace();
+        const on_active_ws = this.on_active_workspace();
         if (overview_visible) {
             this.widgets.tabs.hide();
             if (!on_active_ws) return;
@@ -82,7 +90,7 @@ export class Stack {
         } else if (!on_active_ws) {
             this.widgets.tabs.hide();
             for (const c of this.tabs) this.comp_show(c.entity, false);
-        } else if (this.ext.windows.get(this.active)?.meta?.is_fullscreen?.()) this.widgets.tabs.hide();
+        } else if (this.ext.windows.get(this.active)?.meta.is_fullscreen()) this.widgets.tabs.hide();
         else {
             this.widgets.tabs.show();
             this.restack_tabs();
@@ -92,28 +100,27 @@ export class Stack {
     restack_tabs() {
         const win = this.widgets ? this.ext.windows.get(this.active) : null;
         if (!win) return;
-        if (win.meta.is_fullscreen?.()) {
+        if (win.meta.is_fullscreen()) {
             this.widgets.tabs.hide();
             return;
         }
         const actor = win.meta.get_compositor_private(), group = global.window_group;
-        if (actor && group && this.widgets.tabs.get_parent() === group && actor.get_parent() === group) {
+        if (actor && this.widgets.tabs.get_parent() === group && actor.get_parent() === group) {
             group.set_child_below_sibling(this.widgets.tabs, actor);
         }
     }
 
-    add(window) {
+    add(window, activate = true) {
         if (this.tabs.some((c) => Ecs.entity_eq(c.entity, window.entity))) return;
         const entry = create_stack_tab(this, window, this.active_style);
         this.tabs.push(entry);
         if (this.widgets) this.widgets.tabs.add_child(entry.button);
-        this.activate(this.active);
+        if (activate) this.activate(this.active);
     }
 
     activate(entity) {
         if (!Ecs.entity_eq(entity, this.active) && !this.tabs.some((c) => Ecs.entity_eq(c.entity, entity))) return;
         this.active = entity;
-        this.active_style = active_tab_style(this.ext);
         for (let i = 0; i < this.tabs.length; i += 1) {
             const c = this.tabs[i], is_active = Ecs.entity_eq(c.entity, entity);
             c.active = is_active;
@@ -129,8 +136,7 @@ export class Stack {
     comp_show(entity, show, force = false) {
         const win = this.ext.windows.get(entity), actor = win?.meta.get_compositor_private();
         if (!actor) return;
-        const on_active_ws = force || this.ext?.should_ignore_workspace?.(this.monitor) ||
-            !this.ext?.active_workspace || (win.workspace_id?.() ?? this.workspace) === this.ext.active_workspace();
+        const on_active_ws = force || is_on_active_workspace(win, this.ext);
         if (show && !win.meta.minimized && on_active_ws) {
             actor.show();
             win.stack_Previously_hidden = false;
@@ -183,21 +189,20 @@ export class Stack {
     tab_disconnect(c) {
         for (const s of c.signals) c.button.disconnect(s);
         c.signals = [];
-        const window = this.ext.windows.get(c.entity);
+        const meta = c.meta ?? this.ext.windows.get(c.entity)?.meta;
         for (const key of ['window_changed', 'urgency_changed', 'attention_changed']) {
             if (!c[key]) continue;
-            if (window) window.meta.disconnect(c[key]);
+            if (meta) meta.disconnect(c[key]);
             c[key] = null;
         }
-        if (c.hint_signal && this.ext.settings?.ext) this.ext.settings.ext.disconnect(c.hint_signal);
-        c.hint_signal = null;
+        c.meta = null;
     }
 
     update_positions(rect) {
         this.rect = { x: rect.x, y: rect.y, width: rect.width, height: Math.max(1, rect.height) };
         if (!this.widgets) return;
-        const scale = St.ThemeContext.get_for_stage(global.stage).scale_factor || 1, tab_h = TAB_HEIGHT * scale;
-        const min_y = this.ext?.monitor_work_area?.(this.monitor)?.y ?? 0;
+        const tab_h = TAB_HEIGHT * (this.ext.dpi || 1);
+        const min_y = this.ext.monitor_work_area(this.monitor).y;
         this.widgets.tabs.set_position(this.rect.x, Math.max(min_y, this.rect.y - tab_h));
         this.widgets.tabs.set_size(this.rect.width, tab_h);
         this.sync_visibility();
@@ -213,8 +218,9 @@ export class Stack {
         this.clear(false);
         for (const entity of entities) {
             const win = this.ext.windows.get(entity);
-            if (win) this.add(win);
+            if (win) this.add(win, false);
         }
+        if (this.tabs.length > 0) this.activate(this.active);
     }
 
     replace(window, idx = null) {
@@ -233,8 +239,10 @@ export class Stack {
     }
 
     destroy() {
-        if (this.restack !== null && global.display) global.display.disconnect(this.restack);
+        if (this.restack !== null) global.display.disconnect(this.restack);
         this.restack = null;
+        if (this.hint_signal && this.ext.settings?.ext) this.ext.settings.ext.disconnect(this.hint_signal);
+        this.hint_signal = null;
         for (const c of this.tabs) {
             this.tab_disconnect(c);
             this.comp_show(c.entity, true, true);

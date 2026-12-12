@@ -14,8 +14,7 @@ import {
 import { set_edge_tiling } from './controller_display.js';
 
 export function active_workspace() {
-    const wsm = global.workspace_manager;
-    return wsm ? wsm.get_active_workspace_index() : 0;
+    return global.workspace_manager.get_active_workspace_index();
 }
 
 export function should_ignore_workspace(ext, monitor) {
@@ -41,13 +40,13 @@ export function previously_focused(ext, active) {
 }
 
 export function cursor_status() {
-    const cursor = cursor_rect(), n_monitors = global.display ? global.display.get_n_monitors() : 0;
+    const cursor = cursor_rect(), n_monitors = global.display.get_n_monitors();
     for (let i = 0; i < n_monitors; i += 1) {
         const geom = global.display.get_monitor_geometry(i);
         if (geom && cursor.x >= geom.x && cursor.x < geom.x + geom.width &&
             cursor.y >= geom.y && cursor.y < geom.y + geom.height) return [cursor, i];
     }
-    return [cursor, global.display ? global.display.get_current_monitor() : 0];
+    return [cursor, global.display.get_current_monitor()];
 }
 
 export function* windows_at_pointer(ext, cursor, monitor, workspace) {
@@ -90,7 +89,7 @@ export function focus_direction(ext, dir) {
             stack.activate(tab.entity);
             const target = ext.windows.get(tab.entity);
             if (target) {
-                target.activate(ext, true);
+                target.activate(true);
                 ext.on_focused(target);
                 return;
             }
@@ -99,7 +98,7 @@ export function focus_direction(ext, dir) {
     if (!win) return;
     const target = ext.focus_selector[dir](ext, win);
     if (target) {
-        target.activate(ext, true);
+        target.activate(true);
         ext.on_focused(target);
     }
 }
@@ -107,8 +106,6 @@ export function focus_direction(ext, dir) {
 export function on_focused(ext, win) {
     if (!win) return;
     ext.size_signals_unblock(win);
-    const prev_entity = ext.focused_window_entity();
-    if (prev_entity && !Ecs.entity_eq(prev_entity, win.entity)) ext.windows.get(prev_entity)?.hide_border();
     ext.prev_focused = [ext.prev_focused[1], win.entity];
     win.show_border(ext);
     if (!ext.auto_tiler || !win.is_tilable(ext)) return;
@@ -126,23 +123,23 @@ export function on_focused(ext, win) {
 }
 
 export function move_window_to_monitor(ext, direction) {
-    const win = ext.focus_window(), display = global.display;
-    if (!win || !display) return;
+    const win = ext.focus_window();
+    if (!win) return;
     const current_mon = win.meta.get_monitor();
-    const next_mon = display.get_monitor_neighbor_index(current_mon, direction);
+    const next_mon = global.display.get_monitor_neighbor_index(current_mon, direction);
     if (next_mon < 0 || next_mon === current_mon) return;
     win.meta.move_to_monitor(next_mon);
     ext.register_fn(() => {
         if (win.meta.get_monitor() !== current_mon && ext.monitors.get(win.entity)?.[0] === current_mon) {
             win.window_changed();
         }
-        win.activate(ext, true);
+        win.activate(true);
     });
 }
 
 export function move_window_to_workspace(ext, direction) {
     const win = ext.focus_window(), wsm = global.workspace_manager;
-    if (!win || !wsm) return;
+    if (!win) return;
     const current_ws = win.meta.get_workspace();
     if (!current_ws) return;
     let dir = direction;
@@ -181,7 +178,6 @@ export function switch_mode(ext, mode) {
         ext.settings.set_tiling_mode(target);
         set_edge_tiling(ext, target === 'otter');
         ext.indicator?.sync_mode(target);
-        ext.keybindings.sync(ext);
         if (target !== 'seahorse') {
             for (const [, win] of ext.windows.iter()) {
                 if (win.meta?.minimized) continue;
@@ -191,7 +187,7 @@ export function switch_mode(ext, mode) {
         }
         if (ext.auto_tiler) {
             for (const win of ordered) {
-                if (win.is_tilable(ext) && !win.meta?.minimized) ext.auto_tiler.auto_tile(ext, win, true);
+                if (win.is_tilable(ext) && !win.meta?.minimized) ext.auto_tiler.auto_tile(ext, win, true, false);
             }
             ext.auto_tiler.retile_all(ext);
             if (focused && !focused.meta?.minimized && ext.auto_tiler.is_seahorse) {
@@ -201,7 +197,7 @@ export function switch_mode(ext, mode) {
             cascade_otter_windows(ext, focused);
         }
         if (focused && !focused.meta?.minimized && is_on_active_workspace(focused, ext)) {
-            ext.register_fn(() => focused.activate(ext, false));
+            ext.register_fn(() => focused.activate(false));
         }
         ext.show_border_on_focused();
     } finally {

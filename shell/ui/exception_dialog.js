@@ -7,12 +7,12 @@ import St from 'gi://St';
 import * as ModalDialog from 'resource:///org/gnome/shell/ui/modalDialog.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import { DEFAULT_RULES } from '../../core/ui/settings/float_rules.js';
+import { is_on_active_workspace } from '../../core/engine/tilers.js';
 
 const SelectWindowDialog = GObject.registerClass(
     class SelectWindowDialog extends ModalDialog.ModalDialog {
         _init(select_cb, cancel_cb) {
             super._init({
-                styleClass: 'kelp-OSDs',
                 destroyOnClose: true,
                 shellReactive: true,
                 shouldFadeIn: false,
@@ -20,7 +20,6 @@ const SelectWindowDialog = GObject.registerClass(
             });
             const title = new St.Label({
                 text: 'Select a window to add a floating exception',
-                style_class: 'kelp-osd-title',
                 x_align: Clutter.ActorAlign.CENTER,
             });
             const body = new St.Label({
@@ -161,15 +160,13 @@ export class ExceptionDialog {
     }
 
     pick_window_at(x, y) {
-        const actors = global.get_window_actors?.() ?? [];
-        const active_ws = this.ext.active_workspace?.() ?? 0;
+        const actors = global.get_window_actors();
         for (let i = actors.length - 1; i >= 0; i -= 1) {
             const actor = actors[i];
             if (!actor || actor.visible === false) continue;
-            const meta = actor.get_meta_window?.();
+            const meta = actor.get_meta_window();
             const sw = meta ? this.ext.get_window(meta) : null;
-            if (!sw || sw.meta.minimized || sw.stack_Previously_hidden) continue;
-            if (sw.workspace_id() !== active_ws && !this.ext.should_ignore_workspace(sw.meta.get_monitor())) continue;
+            if (!sw || sw.stack_Previously_hidden || !is_on_active_workspace(sw, this.ext)) continue;
             const r = sw.rect();
             if (x >= r.x && x < r.x + r.width && y >= r.y && y < r.y + r.height) return sw;
         }

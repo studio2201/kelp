@@ -29,7 +29,7 @@ export function resolve_target(ext, captured = null) {
 }
 
 export class SeahorseTiler {
-    auto_tile(ext, win, ignore_focus = false) { auto_tile(this, ext, win, ignore_focus); }
+    auto_tile(ext, win, ignore_focus = false, arrange = true) { auto_tile(this, ext, win, ignore_focus, arrange); }
     _sync_scroll(strip) { _sync_scroll(this, strip); }
     arrange_strip(ext, strip) { arrange_strip(this, ext, strip); }
     resize_column(ext, delta, target_win = null) { return resize_column(this, ext, delta, target_win); }
@@ -38,7 +38,7 @@ export class SeahorseTiler {
     retile_all(ext) { retile_all(this, ext); }
     _entity_key(entity) { return `${entity[0]}:${entity[1]}`; }
     _weight(entity) { return this.ratios.get(this._entity_key(entity)) ?? 1.0; }
-    _is_alive(w) { return Boolean(w && w.actor_exists?.() !== false && !w.meta?.in_destruction?.()); }
+    _is_alive(w) { return Boolean(w && w.actor_exists?.() !== false && !w.meta?.get_compositor_private?.()?.is_destroyed?.()); }
     _hide_actor(win) { if (!win?.meta?.minimized) win?.meta?.get_compositor_private?.()?.hide?.(); }
 
     constructor(attached) {
@@ -46,6 +46,10 @@ export class SeahorseTiler {
             attached, is_seahorse: true, overview_visible: false,
             strips: new Map(), full_width: new Set(), ratios: new Map(),
         });
+    }
+
+    _get_strip(id) {
+        return this.strips.get(`${id[0]}:${id[1]}`) ?? null;
     }
 
     _strip(id) {
@@ -91,23 +95,20 @@ export class SeahorseTiler {
             this._sync_scroll(strip);
             this.arrange_strip(ext, strip);
             const next = activate_next && idx === prev_active ? ext.windows.get(strip.cols[strip.active]) : null;
-            if (next && is_on_active_workspace(next, ext)) ext.register_fn?.(() => next.activate(ext, true));
+            if (next && is_on_active_workspace(next, ext)) ext.register_fn?.(() => next.activate(true));
         }
     }
 
     on_resize(ext, win) {
         if (!win || !this.attached.contains(win.entity)) return;
-        const strip = this._strip(ext.workspace_id(win));
+        const strip = this._get_strip(ext.workspace_id(win));
+        if (!strip) return;
         const idx = strip.cols.findIndex((e) => Ecs.entity_eq(e, win.entity));
         if (strip.cols.length <= 1 || idx === -1 || this.full_width.has(this._entity_key(win.entity))) {
-            this.arrange_strip(ext, strip);
-            return;
+            return this.arrange_strip(ext, strip);
         }
         const vp = strip_viewport(this, ext, strip);
-        if (idx < vp.vis0 || idx > vp.vis_end) {
-            this.arrange_strip(ext, strip);
-            return;
-        }
+        if (idx < vp.vis0 || idx > vp.vis_end) return this.arrange_strip(ext, strip);
         const cols_avail = Math.max(128, vp.avail_w - vp.inner * (vp.vis_count - 1));
         const frac = Math.max(0.15, Math.min(0.8, (win.rect?.()?.width ?? cols_avail / vp.vis_count) / cols_avail));
         let other_w = 0;
@@ -121,22 +122,32 @@ export class SeahorseTiler {
 
     on_focused(ext, win) {
         if (!win || !this.attached.contains(win.entity)) return;
-        const strip = this._strip(ext.workspace_id(win));
-        for (const e of [...strip.cols]) if (!this._is_alive(ext.windows.get(e))) this.detach_window(ext, e, false);
-        const idx = strip.cols.findIndex((e) => Ecs.entity_eq(e, win.entity));
-        if (idx === -1) {
-            this.auto_tile(ext, win, false);
-            return;
+        const strip = this._get_strip(ext.workspace_id(win));
+        if (!strip) return this.auto_tile(ext, win, false);
+        let pruned = false;
+        for (const e of [...strip.cols]) {
+            if (!this._is_alive(ext.windows.get(e))) {
+                this.detach_window(ext, e, false);
+                pruned = true;
+            }
         }
+        const idx = strip.cols.findIndex((e) => Ecs.entity_eq(e, win.entity));
+        if (idx === -1) return this.auto_tile(ext, win, false);
+        const prev_active = strip.active, prev_scroll = strip.scroll;
+        const prev_single = strip_viewport(this, ext, strip).single_view;
         strip.active = idx;
         this._sync_scroll(strip);
-        this.arrange_strip(ext, strip);
+        const cur_vp = strip_viewport(this, ext, strip);
+        const vis = idx >= cur_vp.vis0 && idx <= cur_vp.vis_end;
+        const same_view = strip.scroll === prev_scroll && cur_vp.single_view === prev_single &&
+            (strip.active === prev_active || !cur_vp.single_view);
+        if (pruned || !same_view || !vis) this.arrange_strip(ext, strip);
     }
 
     focus_step(ext, delta, peek = false, strip_id = null) {
         const win = ext.focus_window();
         const wid = strip_id ?? (win ? ext.workspace_id(win) : [ext.active_monitor?.() ?? 0, ext.active_workspace?.() ?? 0]);
-        const strip = this._strip(wid), n = strip.cols.length;
+        const strip = this._get_strip(wid), n = strip ? strip.cols.length : 0;
         if (n === 0) return false;
         if (win && (!strip_id || (ext.workspace_id(win)[0] === wid[0] && ext.workspace_id(win)[1] === wid[1]))) {
             const cur = strip.cols.findIndex((e) => Ecs.entity_eq(e, win.entity));
@@ -155,7 +166,7 @@ export class SeahorseTiler {
         if (!target) return false;
         log.debug(`[kelp] seahorse focus delta=${delta} peek=${peek} active=${strip.active} scroll=${strip.scroll}`);
         this._show_actor(target, ext);
-        target.activate(ext, true);
+        target.activate(true);
         ext.on_focused(target);
         return true;
     }
@@ -163,7 +174,8 @@ export class SeahorseTiler {
     move_step(ext, delta, target_win = null) {
         const win = target_win ?? ext.focus_window();
         if (!win || !this.attached.contains(win.entity)) return false;
-        const strip = this._strip(ext.workspace_id(win));
+        const strip = this._get_strip(ext.workspace_id(win));
+        if (!strip) return false;
         const idx = strip.cols.findIndex((e) => Ecs.entity_eq(e, win.entity)), target_idx = idx + delta;
         if (idx === -1 || target_idx < 0 || target_idx >= strip.cols.length) return false;
         [strip.cols[idx], strip.cols[target_idx]] = [strip.cols[target_idx], strip.cols[idx]];
@@ -171,10 +183,7 @@ export class SeahorseTiler {
         this._sync_scroll(strip);
         this.arrange_strip(ext, strip);
         log.debug(`[kelp] seahorse move delta=${delta} from=${idx} to=${target_idx}`);
-        ext.register_fn?.(() => {
-            win.activate(ext, true);
-            ext.on_focused(win);
-        });
+        ext.register_fn?.(() => (win.activate(true), ext.on_focused(win)));
         return true;
     }
 
@@ -184,7 +193,8 @@ export class SeahorseTiler {
         const key = this._entity_key(target.entity);
         if (this.full_width.has(key)) this.full_width.delete(key);
         else this.full_width.add(key);
-        this.arrange_strip(ext, this._strip(ext.workspace_id(target)));
+        const strip = this._get_strip(ext.workspace_id(target));
+        if (strip) this.arrange_strip(ext, strip);
     }
 
     on_drop(ext, win) {
@@ -205,8 +215,8 @@ export class SeahorseTiler {
     reflow(ext, ent) {
         const w = this.attached.contains(ent) ? ext.windows.get(ent) : null;
         if (!w) return;
-        const strip = this._strip(ext.workspace_id(w));
-        if (!strip.cols.some((e) => Ecs.entity_eq(e, ent))) this.auto_tile(ext, w, false);
+        const strip = this._get_strip(ext.workspace_id(w));
+        if (!strip || !strip.cols.some((e) => Ecs.entity_eq(e, ent))) this.auto_tile(ext, w, false);
         else this.arrange_strip(ext, strip);
     }
 

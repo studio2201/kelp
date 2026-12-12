@@ -78,10 +78,10 @@ export class Fork {
         return this;
     }
 
-    set_toplevel(tiler, entity, string, id) {
+    set_toplevel(tiler, entity, string) {
         this.is_toplevel = true;
         this.toplevel_key = string;
-        tiler.toplevel.set(string, [entity, id]);
+        tiler.toplevel.set(string, entity);
         return this;
     }
 
@@ -94,12 +94,12 @@ export class Fork {
         if (!this.is_toplevel) {
             ratio = this.orientation_changed ? this.length_left / this.depth() : this.length_left / this.length();
             this.orientation_changed = false;
-            this.area = this.set_area(area.clone());
+            this.set_area(area.clone());
         } else if (this.orientation_changed) {
             this.orientation_changed = false;
             ratio = this.length_left / this.depth();
         }
-        if (area && this.is_toplevel) this.area = this.set_area(area.clone());
+        if (area && this.is_toplevel) this.set_area(area.clone());
         if (ratio) {
             this.length_left = Math.round(ratio * this.length());
             if (manually_moved) this.prev_ratio = ratio;

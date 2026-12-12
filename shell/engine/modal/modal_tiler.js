@@ -14,7 +14,7 @@ import { resolve_target } from '../../../core/engine/seahorse/seahorse_tiler.js'
 
 export class ModalTiler {
     constructor(ext) {
-        Object.assign(this, { window: null, moving: false, resizing_window: false, swap_window: null });
+        Object.assign(this, { window: null, resizing_window: false, swap_window: null });
         this.keybindings = {
             'management-orientation': () => this.toggle_orientation(ext),
             'tile-move-left': () => this.move_left(ext), 'tile-move-down': () => this.move_down(ext),
@@ -74,8 +74,7 @@ export class ModalTiler {
     _nudge_overlay(ext, x, y, w, h) {
         this.swap_window = null;
         const snap = ext.settings?.snap_to_grid?.() ?? true;
-        this.rect_by_active_area(ext,
-            (_m, r) => this.change(ext.overlay, r, x, y, w, h, snap).change(ext.overlay, r, 0, 0, 0, 0, snap));
+        this.rect_by_active_area(ext, (_m, r) => this.change(ext.overlay, r, x, y, w, h, snap));
     }
     move(ext, window, x, y, w, h, direction, focus) {
         const win = window ? ext.windows.get(window) : null;
@@ -97,19 +96,16 @@ export class ModalTiler {
             const focused = ext.focus_window();
             if (!focused) return;
             const move_to = focus();
-            this.moving = true;
-            try {
-                const s = ext.auto_tiler?.find_stack?.(focused.entity);
-                if (s) {
-                    this.move_from_stack(ext, s, focused, direction);
-                    place_pointer();
-                    return;
-                }
-                if (move_to !== null && move_to !== undefined) {
-                    move_auto(this, ext, focused, move_to, direction === Direction.Left);
-                }
+            const s = ext.auto_tiler?.find_stack?.(focused.entity);
+            if (s) {
+                this.move_from_stack(ext, s, focused, direction);
                 place_pointer();
-            } finally { this.moving = false; }
+                return;
+            }
+            if (move_to !== null && move_to !== undefined) {
+                move_auto(this, ext, focused, move_to, direction === Direction.Left);
+            }
+            place_pointer();
         });
     }
     move_alongside_stack(ext, stack_ctx, focused, direction) {

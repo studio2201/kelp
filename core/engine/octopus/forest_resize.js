@@ -176,7 +176,7 @@ export function resize_fork_in_forest(forest, ext, child_e, crect, mov, shrunk) 
         child?.measure(forest, ext, child.area, forest.on_record());
         return;
     }
-    const src_node = forest.forks.get(child_e);
+    const src_node = child;
     if (!src_node) return;
     let is_left = false, matched = false, depth = 0;
     while (parent !== null && depth < MAX_PARENT_DEPTH) {

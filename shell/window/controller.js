@@ -17,7 +17,7 @@ import { Indicator } from '../ui/panel_indicator.js';
 import { ExceptionDialog } from '../ui/exception_dialog.js';
 import { Stack } from '../ui/stack.js';
 import { ShellWindow, is_screen_lock_window } from './shell_window.js';
-import { DialogHint, focused_dialog_panel, ui_group_rect } from './window_border.js';
+import { DialogHint, WindowBorder, focused_dialog_panel, ui_group_rect } from './window_border.js';
 import { Keybindings } from './keybindings.js';
 import * as Display from './controller_display.js';
 import * as Workspace from './controller_workspace.js';
@@ -33,23 +33,24 @@ export class Ext extends Ecs.World {
             extension, path: extension.path, settings, conf,
             monitors: this.register_storage(), windows: this.register_storage(), id_map: new Map(),
             signals: [], size_signals_blocked: new Set(), prev_focused: [null, null], drag_signal: null,
-            grab_op: null, _started: false, dialog_hint: new DialogHint(this), ignore_display_update: false,
-            current_style: null, focus_selector: new FocusSelector(), _switching_mode: false,
+            grab_op: null, _started: false, dialog_hint: new DialogHint(this), window_border: new WindowBorder(this),
+            current_style: null, _current_style_name: null, _hint_style: undefined, _last_accent_key: undefined,
+            _batch_retile: false, focus_selector: new FocusSelector(), _switching_mode: false,
             overlay: new St.BoxLayout({ style_class: 'kelp-overlay', visible: false }),
         });
         try {
-            if (global.window_group) global.window_group.add_child(this.overlay);
+            global.window_group.add_child(this.overlay);
             Display.update_scale(this);
             Display.load_theme(this);
             const mode = this.settings.tiling_mode();
             Display.set_edge_tiling(this, mode === 'otter');
             Object.assign(this, {
-                events: new log.WakeupExecutor(), tiler: new ModalTiler(this), mode,
+                events: new log.GLibExecutor(), tiler: new ModalTiler(this), mode,
                 auto_tiler: this._create_tiler_for_mode(mode), keybindings: new Keybindings(this).sync(this),
                 exception_dialog: new ExceptionDialog(this), indicator: new Indicator(this),
             });
             attach_controller_signals(this);
-            for (const actor of global.get_window_actors?.() ?? []) this.on_window_create(actor.get_meta_window());
+            for (const actor of global.get_window_actors()) this.on_window_create(actor.get_meta_window());
             this._started = true;
         } catch (err) {
             this.destroy();
@@ -92,13 +93,13 @@ export class Ext extends Ecs.World {
 
     on_window_create(window) {
         const actor = window?.get_compositor_private();
-        if (!actor || window.is_override_redirect?.() || window.get_window_type?.() !== Meta.WindowType.NORMAL ||
-            is_screen_lock_window(window)) return null;
+        if (!actor || actor.is_destroyed() || window.is_override_redirect() ||
+            window.get_window_type() !== Meta.WindowType.NORMAL || is_screen_lock_window(window)) return null;
         const existing = this.get_window(window);
         if (existing) return existing;
         const entity = this.create_entity(), seq = window.get_stable_sequence();
         this.id_map.set(seq, entity);
-        const sw = new ShellWindow(entity, window, window.get_window_type(), this), tilable = sw.is_tilable(this);
+        const sw = new ShellWindow(entity, window, this), tilable = sw.is_tilable(this);
         Object.assign(sw, { seq, awaiting_first_restack: this._started,
             floating_rect: !this.auto_tiler || !tilable ? sw.rect() : null });
         log.debug(`window create: ${window.get_wm_class() ?? '?'} tilable=${tilable}`);
@@ -114,6 +115,10 @@ export class Ext extends Ecs.World {
     on_destroy(entity) {
         const win = this.windows.get(entity);
         if (!win) return;
+        if (Ecs.entity_eq(this.grab_op?.entity, entity)) {
+            [win.grab = false, cancel_drag_signal(this)];
+            if (this.overlay) this.overlay.visible = false;
+        }
         if (this.tiler) {
             if (Ecs.entity_eq(this.tiler.window, entity)) this.tiler.exit(this);
             else if (Ecs.entity_eq(this.tiler.swap_window, entity)) this.tiler.swap_window = null;
@@ -155,7 +160,7 @@ export class Ext extends Ecs.World {
     set_overlay(rect) {
         if (!this.overlay || !rect) return;
         Object.assign(this.overlay, { x: rect.x, y: rect.y, width: rect.width, height: rect.height });
-        if (global.window_group && this.overlay.get_parent() === global.window_group) {
+        if (this.overlay.get_parent() === global.window_group) {
             global.window_group.set_child_above_sibling(this.overlay, null);
         }
     }
@@ -169,7 +174,7 @@ export class Ext extends Ecs.World {
     workspace_id(win) { return Workspace.workspace_id(this, win); }
     cursor_status() { return Workspace.cursor_status(); }
     windows_at_pointer(c, m, w) { return Workspace.windows_at_pointer(this, c, m, w); }
-    monitor_work_area(monitor) { return Display.monitor_work_area(this, monitor); }
+    monitor_work_area(monitor) { return Display.monitor_work_area(monitor); }
     active_window_list() { return Workspace.active_window_list(this); }
     on_focused(win) { Workspace.on_focused(this, win); }
     size_signals_block(win) { if (win) this.size_signals_blocked.add(`${win.entity[0]}:${win.entity[1]}`); }
@@ -181,20 +186,22 @@ export class Ext extends Ecs.World {
     sync_seahorse_peeks(id, rects) { Display.sync_seahorse_peeks(this, id, rects); }
     clear_seahorse_peeks() { Display.clear_seahorse_peeks(this); }
 
+    invalidate_hint_style() { this._hint_style = undefined; }
     hide_all_borders() {
-        for (const [, win] of this.windows.iter()) win.hide_border();
-        this.dialog_hint.hide();
+        this.window_border?.hide();
+        this.dialog_hint?.hide();
     }
 
     show_border_on_focused() {
-        this.hide_all_borders();
         const panel = focused_dialog_panel();
         if (panel) {
-            this.dialog_hint.show(ui_group_rect(panel));
+            this.window_border?.hide();
+            this.dialog_hint?.show(ui_group_rect(panel));
             return;
         }
+        this.dialog_hint?.hide();
         const win = this.focus_window() ?? (this.prev_focused[1] ? this.windows.get(this.prev_focused[1]) : null);
-        win?.show_border(this);
+        win ? this.window_border?.show(win) : this.window_border?.hide();
     }
 
     move_global(dir) { Workspace.move_global(this, dir); }
@@ -236,10 +243,11 @@ export class Ext extends Ecs.World {
             this.delete_entity(ent);
         }
         this.id_map.clear();
-        for (const k of ['indicator', 'overlay', 'dialog_hint']) {
+        for (const k of ['indicator', 'overlay', 'window_border', 'dialog_hint']) {
             this[k]?.destroy();
             this[k] = null;
         }
+        this.settings?.destroy?.();
         Object.assign(this, { signals: [], events: null, tiler: null, keybindings: null, focus_selector: null });
         clear_regex_cache();
         this.unload_theme();

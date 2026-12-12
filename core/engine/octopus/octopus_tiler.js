@@ -44,22 +44,22 @@ export class OctopusTiler {
             const win = ext.windows.get(fork.left.inner.entity);
             if (win) win.smart_gapped = fork.smart_gapped;
         }
-        fork.area = fork.set_area(rect.clone());
+        fork.set_area(rect.clone());
         fork.length_left = Math.round(fork.prev_ratio * fork.length());
         this.tile(ext, fork, fork.area);
     }
 
-    attach_to_monitor(ext, win, workspace_id, smart_gaps) {
+    attach_to_monitor(ext, win, workspace_id, smart_gaps, tile = true) {
         const id = ext.should_ignore_workspace?.(workspace_id[0]) ? [workspace_id[0], 0] : workspace_id;
         const rect = clamp_toplevel_rect(ext, id[0], smart_gaps);
         const [entity, fork] = this.forest.create_toplevel(win.entity, rect.clone(), id);
         this.forest.on_attach(entity, win.entity);
         fork.smart_gapped = smart_gaps;
         win.smart_gapped = smart_gaps;
-        this.tile(ext, fork, rect);
+        tile ? this.tile(ext, fork, rect) : this.forest.measure(ext, fork, rect);
     }
 
-    attach_to_window(ext, attachee, attacher, move_by, stack_from_left = true) {
+    attach_to_window(ext, attachee, attacher, move_by, stack_from_left = true, tile = true) {
         const attached = this.forest.attach_window(ext, attachee.entity, attacher.entity, move_by, stack_from_left);
         if (!attached) return false;
         const [, fork] = attached;
@@ -72,24 +72,24 @@ export class OctopusTiler {
             fork.smart_gapped = false;
             fork.set_area(clamp_toplevel_rect(ext, fork.monitor, false));
         }
-        this.tile(ext, fork, fork.area.clone());
+        tile ? this.tile(ext, fork, fork.area.clone()) : this.forest.measure(ext, fork, fork.area.clone());
         return true;
     }
 
-    attach_to_workspace(ext, win, id) {
+    attach_to_workspace(ext, win, id, tile = true) {
         if (ext.should_ignore_workspace(id[0])) id = [id[0], 0];
         const toplevel = this.forest.find_toplevel(id);
         const onto = toplevel ? this.forest.largest_window_on(ext, toplevel) : null;
-        if (onto && this.attach_to_window(ext, onto, win, { auto: 0 })) return;
-        this.attach_to_monitor(ext, win, id, ext.settings.smart_gaps());
+        if (onto && this.attach_to_window(ext, onto, win, { auto: 0 }, true, tile)) return;
+        this.attach_to_monitor(ext, win, id, ext.settings.smart_gaps(), tile);
     }
 
-    auto_tile(ext, win, ignore_focus = false) {
+    auto_tile(ext, win, ignore_focus = false, tile = true) {
         if (!win) return;
         const result = this.fetch_mode(ext, win, ignore_focus);
         this.detach_window(ext, win.entity);
-        if (result.kind === log.ERR) this.attach_to_workspace(ext, win, ext.workspace_id(win));
-        else this.attach_to_window(ext, result.value, win, { auto: 0 });
+        if (result.kind === log.ERR) this.attach_to_workspace(ext, win, ext.workspace_id(win), tile);
+        else this.attach_to_window(ext, result.value, win, { auto: 0 }, true, tile);
     }
 
     _show_active_unstacked(ext) {
@@ -101,10 +101,7 @@ export class OctopusTiler {
         }
     }
     overview_show(ext, showing) {
-        if (!showing) {
-            this.sync_workspace_visibility(ext);
-            return;
-        }
+        if (!showing) return this.sync_workspace_visibility(ext);
         this._show_active_unstacked(ext);
         for (const s of this.forest.stacks.values()) s.sync_visibility?.(true);
     }
@@ -112,11 +109,11 @@ export class OctopusTiler {
         this._show_active_unstacked(ext);
         for (const s of this.forest.stacks.values()) {
             s.sync_visibility?.(false);
-            s.auto_activate?.();
+            if (s.on_active_workspace?.() !== false) s.auto_activate?.();
         }
     }
     destroy(ext) {
-        for (const [, [fent]] of this.forest.toplevel) {
+        for (const fent of this.forest.toplevel.values()) {
             for (const n of this.forest.iter(fent)) {
                 if (n.inner.kind === node.NodeKind.WINDOW) this.forest.on_detach(n.inner.entity);
                 else if (n.inner.kind === node.NodeKind.STACK) for (const w of n.inner.entities) this.forest.on_detach(w);
@@ -169,8 +166,9 @@ export class OctopusTiler {
 
     retile_all(ext) {
         const smart_gaps = ext.settings.smart_gaps();
-        for (const fork of this.forest.forks.values()) {
-            if (fork.is_toplevel) this.update_toplevel(ext, fork, fork.monitor, smart_gaps);
+        for (const entity of this.forest.toplevel.values()) {
+            const fork = this.forest.forks.get(entity);
+            if (fork) this.update_toplevel(ext, fork, fork.monitor, smart_gaps);
         }
     }
 
@@ -196,7 +194,7 @@ export class OctopusTiler {
                 this.forest.measure(ext, child_fork, child_fork.area);
             }
         }
-        this.forest.arrange(ext, fork.workspace, true);
+        this.forest.arrange(ext);
     }
 
     toggle_stacking(ext, window) {

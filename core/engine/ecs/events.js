@@ -20,15 +20,14 @@ export const GlobalEvent = Object.freeze({
 });
 
 export const ExtEvent = Object.freeze({
-    Callback: (callback, name) => ({ tag: 1, kind: GlobalEvent.Callback, callback, name }),
-    WindowCreate: (window) => ({ tag: 3, kind: GlobalEvent.WindowCreate, window }),
+    Callback: (callback) => ({ kind: GlobalEvent.Callback, callback }),
+    WindowCreate: (window) => ({ kind: GlobalEvent.WindowCreate, window }),
 });
 
 export const LOG_LEVELS = Object.freeze({
     OFF: 0,
     ERROR: 1,
     WARN: 2,
-    INFO: 3,
     DEBUG: 4,
 });
 
@@ -65,6 +64,7 @@ export const MAX_EVENTS_PER_TICK = 256;
 export class GLibExecutor {
     #event_loop = null;
     #events = [];
+    #head = 0;
     #stopped = false;
 
     wake(system, event) {
@@ -73,8 +73,10 @@ export class GLibExecutor {
         if (this.#event_loop !== null) return;
         this.#event_loop = GLib.idle_add(GLib.PRIORITY_HIGH_IDLE, () => {
             let processed = 0;
-            while (this.#events.length > 0 && processed < MAX_EVENTS_PER_TICK) {
-                const pair = this.#events.shift();
+            while (this.#head < this.#events.length && processed < MAX_EVENTS_PER_TICK) {
+                const pair = this.#events[this.#head];
+                this.#events[this.#head] = null;
+                this.#head += 1;
                 processed += 1;
                 try {
                     if (pair && pair[1]) pair[0].run(pair[1]);
@@ -82,7 +84,14 @@ export class GLibExecutor {
                     error(`GLibExecutor task failed: ${e}`);
                 }
             }
-            if (this.#event_loop !== null && this.#events.length > 0) return GLib.SOURCE_CONTINUE;
+            if (this.#head >= this.#events.length) {
+                this.#events.length = 0;
+                this.#head = 0;
+            } else if (this.#head >= MAX_EVENTS_PER_TICK) {
+                this.#events.splice(0, this.#head);
+                this.#head = 0;
+            }
+            if (this.#event_loop !== null && this.#head < this.#events.length) return GLib.SOURCE_CONTINUE;
             this.#event_loop = null;
             return GLib.SOURCE_REMOVE;
         });
@@ -95,7 +104,8 @@ export class GLibExecutor {
 
     stop() {
         this.#stopped = true;
-        this.#events.splice(0);
+        this.#events.length = 0;
+        this.#head = 0;
         if (this.#event_loop !== null) {
             const id = this.#event_loop;
             this.#event_loop = null;
@@ -103,5 +113,3 @@ export class GLibExecutor {
         }
     }
 }
-
-export { GLibExecutor as WakeupExecutor };

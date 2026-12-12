@@ -95,6 +95,7 @@ class WmOverrides {
 
     apply() {
         const snapshot = this._snapshot(), originals = {}, pending = [];
+        let changed = false;
         // The snapshot keeps every accelerator we took away: a key this pass
         // does not touch is still ours to put back, one the user changed is
         // theirs and must survive.
@@ -109,12 +110,19 @@ class WmOverrides {
                 const override = prior ? prior.filter((accel) => !norm_set.has(norm_accel(accel))) : null;
                 // our override is still in place: the original stays ours to put back.
                 const ours = prior && override && same_accels(live, override) ? prior : null;
-                if (prior && !ours) delete originals[id]?.[key];
+                if (prior && !ours) {
+                    delete originals[id]?.[key];
+                    changed = true;
+                }
                 if (same_accels(live, next)) continue;
                 originals[id] ??= {};
                 originals[id][key] = ours ?? live;
                 pending.push({ settings, key, next });
             }
+        }
+        if (pending.length === 0 && !changed) {
+            this.originals = originals;
+            return;
         }
         // The snapshot goes down before the first accelerator is touched: if
         // the session dies half way through, the next enable still knows what
@@ -154,7 +162,7 @@ export class Keybindings {
                 const win = ext.focus_window();
                 if (win && ext.auto_tiler) {
                     ext.auto_tiler.toggle_orientation(ext, win);
-                    ext.register_fn(() => win.activate(ext, true));
+                    ext.register_fn(() => win.activate(true));
                 }
             },
             'toggle-floating': () => ext.auto_tiler?.toggle_floating(ext),

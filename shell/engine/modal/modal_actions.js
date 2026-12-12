@@ -10,6 +10,25 @@ import * as Log from '../../../core/engine/ecs/events.js';
 import { ShellWindow } from '../../window/shell_window.js';
 import * as Node from '../../../core/engine/octopus/node.js';
 
+const MOVE_AXES = new Map([
+    [Direction.Left, [Rect.Orientation.HORIZONTAL, false]],
+    [Direction.Right, [Rect.Orientation.HORIZONTAL, true]],
+    [Direction.Up, [Rect.Orientation.VERTICAL, false]],
+    [Direction.Down, [Rect.Orientation.VERTICAL, true]],
+]);
+
+const RESIZE_SIGNS = new Map([
+    [Direction.Left, [[1, 0, -1, 0], [0, 0, -1, 0]]],
+    [Direction.Right, [[0, 0, 1, 0], [-1, 0, 1, 0]]],
+    [Direction.Up, [[0, 1, 0, -1], [0, 0, 0, -1]]],
+]);
+
+const LOCATE_PROBES = new Map([
+    [Meta.DisplayDirection.UP, [(r) => [r.x + r.width / 2, r.y], (r, ref) => r.y >= ref.y]],
+    [Meta.DisplayDirection.DOWN, [(r) => [r.x + r.width / 2, r.y + r.height], (r, ref) => r.y <= ref.y]],
+    [Meta.DisplayDirection.LEFT, [(r) => [r.x, r.y + r.height / 2], (r, ref) => r.x >= ref.x]],
+]);
+
 function unstack_from_fork(ext, stack, focused, fork, left, right, is_left) {
     if (!ext.auto_tiler) return null;
     const forest = ext.auto_tiler.forest;
@@ -56,13 +75,7 @@ function detach_into_fork(tiler, ext, [fork, branch, is_left], focused, orientat
 export function move_alongside_stack(tiler, ext, [_fork, branch, _is_left], focused, direction) {
     if (!ext.auto_tiler) return;
     const target_entity = branch.inner.entities.find((e) => !Ecs.entity_eq(e, focused.entity));
-    const { HORIZONTAL, VERTICAL } = Rect.Orientation;
-    const axes = new Map([
-        [Direction.Left, [HORIZONTAL, false]], [Direction.Right, [HORIZONTAL, true]],
-        [Direction.Up, [VERTICAL, false]], [Direction.Down, [VERTICAL, true]],
-    ]);
-    const [orientation, reverse] = axes.get(direction) ?? [VERTICAL, true];
-    Node.stack_remove(ext.auto_tiler.forest, branch.inner, focused.entity);
+    const [orientation, reverse] = MOVE_AXES.get(direction) ?? [Rect.Orientation.VERTICAL, true];
     ext.auto_tiler.detach_window(ext, focused.entity);
     const fresh = target_entity ? ext.auto_tiler.find_stack(target_entity) : null;
     if (!fresh) {
@@ -101,12 +114,9 @@ export function move_from_stack(tiler, ext, [fork, branch, is_left], focused, di
 export function resize_auto(tiler, ext, direction) {
     const hrow = Math.max(16, Math.round((ext.column_size || 128) / 2));
     const hcolumn = Math.max(16, Math.round((ext.row_size || 128) / 2));
-    const deltas = new Map([
-        [Direction.Left, [[hrow, 0, -hrow, 0], [0, 0, -hrow, 0]]],
-        [Direction.Right, [[0, 0, hrow, 0], [-hrow, 0, hrow, 0]]],
-        [Direction.Up, [[0, hcolumn, 0, -hcolumn], [0, 0, 0, -hcolumn]]],
-    ]);
-    const [mov1, mov2] = deltas.get(direction) ?? [[0, 0, 0, hcolumn], [0, -hcolumn, 0, hcolumn]];
+    const scale_mov = ([sx, sy, sw, sh]) => [sx * hrow, sy * hcolumn, sw * hrow, sh * hcolumn];
+    const [u1, u2] = RESIZE_SIGNS.get(direction) ?? [[0, 0, 0, 1], [0, -1, 0, 1]];
+    const [mov1, mov2] = [scale_mov(u1), scale_mov(u2)];
     if (!ext.auto_tiler || !tiler.window) return;
     const entity = ext.auto_tiler.attached.get(tiler.window);
     const fork = entity ? ext.auto_tiler.forest.forks.get(entity) : null;
@@ -129,7 +139,7 @@ export function resize_auto(tiler, ext, direction) {
     };
     apply_step(mov1);
     apply_step(mov2);
-    ext.auto_tiler.forest.arrange(ext, fork.workspace);
+    ext.auto_tiler.forest.arrange(ext);
     ext.register_fn(() => ext.set_overlay(window.rect()));
 }
 
@@ -151,13 +161,7 @@ export function move_auto(tiler, ext, focused, move_to, stack_from_left = true) 
                         Log.error('move_auto: fork lacks right branch');
                         return;
                     }
-                    if (fork.left.is_in_stack(focused.entity)) {
-                        Node.stack_remove(at.forest, fork.left.inner, focused.entity);
-                        focused.stack = null;
-                    } else if (fork.right.is_in_stack(focused.entity)) {
-                        Node.stack_remove(at.forest, fork.right.inner, focused.entity);
-                        focused.stack = null;
-                    } else {
+                    if (!fork.left.is_in_stack(focused.entity) && !fork.right.is_in_stack(focused.entity)) {
                         fork.swap_branches();
                         at.tile(ext, fork, fork.area);
                         watching = focused;
@@ -213,18 +217,14 @@ export function locate_monitor(win, direction) {
     const from = win.meta.get_monitor();
     const ref = win.meta.get_work_area_for_monitor(from);
     const n_monitors = global.display.get_n_monitors();
-    const { UP, DOWN, LEFT } = Meta.DisplayDirection;
-    const probes = new Map([
-        [UP, [[ref.x + ref.width / 2, ref.y], (r) => r.y >= ref.y]],
-        [DOWN, [[ref.x + ref.width / 2, ref.y + ref.height], (r) => r.y <= ref.y]],
-        [LEFT, [[ref.x, ref.y + ref.height / 2], (r) => r.x >= ref.x]],
-    ]);
-    const [origin, exclude] = probes.get(direction) ?? [[ref.x + ref.width, ref.y + ref.height / 2], (r) => r.x <= ref.x];
+    const [origin_fn, exclude] = LOCATE_PROBES.get(direction) ??
+        [(r) => [r.x + r.width, r.y + r.height / 2], (r, b) => r.x <= b.x];
+    const origin = origin_fn(ref);
     let next = null;
     for (let mon = 0; mon < n_monitors; mon += 1) {
         if (mon === from) continue;
         const work_area = win.meta.get_work_area_for_monitor(mon);
-        if (!work_area || exclude(work_area)) continue;
+        if (!work_area || exclude(work_area, ref)) continue;
         const weight = Rect.shortest_side(origin, work_area);
         if (next === null || next[1] > weight) next = [mon, weight, work_area];
     }

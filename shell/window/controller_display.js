@@ -7,8 +7,13 @@ import * as log from '../../core/engine/ecs/events.js';
 import { Rectangle } from '../../core/engine/geom/rectangle.js';
 import { parse_rgba } from '../ui/settings/color.js';
 
-export function sync_accent_styles(ext) {
-    if (ext.settings?.is_high_contrast?.()) {
+export function sync_accent_styles(ext, force = false) {
+    const hc = Boolean(ext.settings?.is_high_contrast?.());
+    const raw = hc ? null : (ext.settings?.hint_color_rgba?.() ?? 'rgb(255,0,0)');
+    const accent_key = hc ? 'hc' : raw;
+    if (!force && ext._last_accent_key === accent_key) return;
+    ext._last_accent_key = accent_key;
+    if (hc) {
         if (ext.overlay) ext.overlay.style = null;
         if (ext.seahorse_peeks) {
             for (const p of ext.seahorse_peeks.values()) {
@@ -18,7 +23,7 @@ export function sync_accent_styles(ext) {
         }
         return;
     }
-    const c = parse_rgba(ext.settings?.hint_color_rgba?.() ?? 'rgb(255,0,0)');
+    const c = parse_rgba(raw);
     if (ext.overlay) {
         ext.overlay.style = `background-color: rgba(${c.red}, ${c.green}, ${c.blue}, 0.25); ` +
             `border: 2px solid rgba(${c.red}, ${c.green}, ${c.blue}, 0.85);`;
@@ -33,14 +38,11 @@ export function sync_accent_styles(ext) {
     }
 }
 
-export function monitor_work_area(_ext, monitor) {
-    const n_mon = Math.max(1, global.display?.get_n_monitors?.() ?? 1);
+export function monitor_work_area(monitor) {
+    const n_mon = Math.max(1, global.display.get_n_monitors());
     const mon = Math.max(0, Math.min(n_mon - 1, Number(monitor) | 0));
-    const ws = global.workspace_manager?.get_active_workspace?.();
-    const area = ws
-        ? ws.get_work_area_for_monitor(mon)
-        : global.display?.get_monitor_geometry?.(mon);
-    return area ? Rectangle.from_meta(area) : new Rectangle([0, 0, 1920, 1080]);
+    const area = global.workspace_manager.get_active_workspace().get_work_area_for_monitor(mon);
+    return Rectangle.from_meta(area);
 }
 
 export function update_scale(ext) {
@@ -63,20 +65,13 @@ export function set_gap_outer(ext, gap) {
 }
 
 export function update_display_configuration(ext, workareas_only) {
-    if (ext.ignore_display_update) {
-        ext.ignore_display_update = false;
-        return;
-    }
     if (!ext.auto_tiler) {
         for (const [, win] of ext.windows.iter()) {
             if (!win.is_tilable(ext) || win.meta.minimized) continue;
             const rect = (win.floating_rect ?? win.rect()).clone();
-            const area = monitor_work_area(ext, win.meta.get_monitor());
-            if (area) {
-                rect.clamp(area);
-                win.floating_rect = rect;
-                win.move(ext, rect);
-            }
+            rect.clamp(monitor_work_area(win.meta.get_monitor()));
+            win.floating_rect = rect;
+            win.move(ext, rect);
         }
         return;
     }
@@ -84,17 +79,15 @@ export function update_display_configuration(ext, workareas_only) {
         ext.auto_tiler.retile_all(ext);
         return;
     }
-    const display = global.display;
-    if (!display) return;
-    const n_monitors = display.get_n_monitors();
+    const n_monitors = global.display.get_n_monitors();
     if (n_monitors === 0) return;
-    const n_ws = Math.max(1, global.workspace_manager?.get_n_workspaces?.() ?? 1);
+    const n_ws = Math.max(1, global.workspace_manager.get_n_workspaces());
     ext.auto_tiler.forest.remap_toplevels(ext, n_monitors, n_ws, workareas_only);
 }
 
 export function set_edge_tiling(ext, enable) {
     const m = ext.settings.mutter;
-    if (m && m.settings_schema.has_key('edge-tiling')) {
+    if (m) {
         if (ext.saved_edge_tiling === undefined) ext.saved_edge_tiling = m.get_boolean('edge-tiling');
         m.set_boolean('edge-tiling', Boolean(enable));
     }
@@ -102,9 +95,7 @@ export function set_edge_tiling(ext, enable) {
 
 export function restore_edge_tiling(ext) {
     const m = ext.settings?.mutter;
-    if (ext.saved_edge_tiling !== undefined && m && m.settings_schema.has_key('edge-tiling')) {
-        m.set_boolean('edge-tiling', Boolean(ext.saved_edge_tiling));
-    }
+    if (ext.saved_edge_tiling !== undefined && m) m.set_boolean('edge-tiling', Boolean(ext.saved_edge_tiling));
 }
 
 export function clear_seahorse_peeks(ext) {
@@ -117,21 +108,10 @@ export function clear_seahorse_peeks(ext) {
 }
 
 export function sync_seahorse_peeks(ext, strip_id, rects) {
-    if (!global.window_group) return;
     if (!ext.seahorse_peeks) ext.seahorse_peeks = new Map();
     const key = `${strip_id[0]}:${strip_id[1]}`;
     const active = strip_id[1] === ext.active_workspace() || ext.should_ignore_workspace(strip_id[0]);
-    let has_fs = false;
-    if (ext.windows) {
-        const ignore_ws = ext.should_ignore_workspace?.(strip_id[0]);
-        for (const [, w] of ext.windows.iter()) {
-            if (w.meta?.minimized || !w.meta?.is_fullscreen?.()) continue;
-            if (w.meta.get_monitor?.() === strip_id[0] && (ignore_ws || w.workspace_id?.() === strip_id[1])) {
-                has_fs = true;
-                break;
-            }
-        }
-    }
+    const has_fs = global.display.get_monitor_in_fullscreen(strip_id[0]);
     if (!rects || !active || has_fs || (!rects.left && !rects.right)) {
         const old = ext.seahorse_peeks.get(key);
         if (old) {
@@ -141,7 +121,7 @@ export function sync_seahorse_peeks(ext, strip_id, rects) {
         }
         return;
     }
-    let pair = ext.seahorse_peeks.get(key);
+    let pair = ext.seahorse_peeks.get(key), created = false;
     if (!pair) {
         pair = { left: null, right: null };
         ext.seahorse_peeks.set(key, pair);
@@ -164,12 +144,13 @@ export function sync_seahorse_peeks(ext, strip_id, rects) {
             btn.connect('clicked', () => ext.auto_tiler?.focus_step?.(ext, delta, true, strip_id));
             global.window_group.add_child(btn);
             pair[side] = btn;
+            created = true;
         }
         pair[side].set_position(r.x, r.y);
         pair[side].set_size(r.width, r.height);
         pair[side].show();
     }
-    sync_accent_styles(ext);
+    sync_accent_styles(ext, created);
 }
 
 export function attach_display_signals(ext, connect, display) {
@@ -191,12 +172,13 @@ export function attach_display_signals(ext, connect, display) {
 export function unload_theme(ext) {
     if (!ext.current_style) return;
     try {
-        const theme = ext.current_theme ?? St.ThemeContext.get_for_stage(global.stage).get_theme();
+        const theme = St.ThemeContext.get_for_stage(global.stage).get_theme() ?? ext.current_theme;
         theme?.unload_stylesheet(ext.current_style);
     } catch (e) {
         log.debug(`failed to unload theme stylesheet: ${e}`);
     }
     ext.current_style = null;
+    ext._current_style_name = null;
     ext.current_theme = null;
 }
 
@@ -204,17 +186,24 @@ export function load_theme(ext) {
     if (ext._loading_theme) return;
     ext._loading_theme = true;
     try {
-        unload_theme(ext);
-        let style = 'light.css';
-        if (ext.settings.is_high_contrast()) style = 'highcontrast.css';
-        else if (ext.settings.is_dark()) style = 'dark.css';
-        const file = Gio.File.new_for_path(`${ext.path}/ui/${style}`);
+        const style = ext.settings.is_high_contrast() ? 'highcontrast.css'
+            : (ext.settings.is_dark() ? 'dark.css' : 'light.css');
         const theme = St.ThemeContext.get_for_stage(global.stage).get_theme();
+        if (ext._current_style_name === style && ext.current_style && theme &&
+            theme.get_custom_stylesheets().some((f) => f.equal(ext.current_style))) {
+            ext.current_theme = theme;
+            sync_accent_styles(ext);
+            return;
+        }
+        unload_theme(ext);
+        const file = Gio.File.new_for_path(`${ext.path}/ui/${style}`);
         if (theme) {
             theme.load_stylesheet(file);
             ext.current_style = file;
+            ext._current_style_name = style;
             ext.current_theme = theme;
         }
+        ext.invalidate_hint_style?.();
         sync_accent_styles(ext);
     } catch (e) {
         log.error(`failed to load theme stylesheet: ${e}`);

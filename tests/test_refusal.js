@@ -3,10 +3,7 @@
 
 import GLib from 'gi://GLib';
 import Gio from 'gi://Gio';
-import {
-    HINT_DIALOG, HINT_NONE, HINT_WINDOW, hint_frame_rect, hint_target,
-    on_active_workspace, window_hint_visible,
-} from '../core/engine/geom/focus.js';
+import { hint_frame_rect, on_active_workspace, window_hint_visible } from '../core/engine/geom/focus.js';
 
 const DECODER = new TextDecoder('utf-8');
 const REPO_ROOT = Gio.File.new_for_uri(import.meta.url).get_parent().get_parent().get_path();
@@ -122,7 +119,7 @@ function verify_boundaries_and_invariants() {
         'Settings & About…', 'openPreferences', 'Star on GitHub', 'GNOME Extensions Page (extensions.gnome.org)',
         'https://extensions.gnome.org/extension/11479/kelp/', 'Default Tiling Mode &amp; Behavior',
         'Support &amp; Community', 'Tuition, Not Coffee — Help send my daughter to college',
-        'https://ubermetroid.github.io/tuition-not-coffee', 'c.hint_signal', 'disconnect(c.hint_signal)',
+        'https://ubermetroid.github.io/tuition-not-coffee', 'this.hint_signal', 'disconnect(this.hint_signal)',
         'notify::demands-attention', 'restore_edge_tiling', 'destroyOnClose: true', '"51"', 'name="tiling-mode"',
         'name="enable-shortcuts"', 'name="active-hint-size"', 'name="tile-move-left-global"', 'name="kelp-monitor-left"',
         'name="kelp-workspace-up"', "'rgb(255,0,0)'", 'Octopus (2D Grid)', 'Seahorse (Scrolling Strip)',
@@ -131,7 +128,7 @@ function verify_boundaries_and_invariants() {
         'touch-event', 'icons/kelp-octopus-symbolic.svg', 'icons/kelp-seahorse-symbolic.svg',
         'icons/kelp-otter-symbolic.svg', 'Octopus (2D BSP)', 'Seahorse (Scrolling Columns)',
         'Otter (Floating & Snap)', 'Tiling Mode &amp; Window Control', 'Toggle Maximize / Close Focused Window',
-        'v2.8.10', 'match_preset(', 'Three instant layout modes:', '"name": "Studio 2201: Kelp (Auto-Tiler)"',
+        'v2.8.11', 'match_preset(', 'Three instant layout modes:', '"name": "Studio 2201: Kelp (Auto-Tiler)"',
         'Sync Color Across Suite', 'sync_color_across_suite', 'Select your default layout mode and tiling behavior',
         'Customize the focus border ring and 1-click color presets'];
     for (const req of reqs) assert(combined.includes(req), `Missing invariant: ${req}`);
@@ -182,8 +179,6 @@ function verify_hint_guards() {
     const ignored = fake_ext(2, true);
     assert(on_active_workspace(fake_window(0), ignored), 'the pinned workspace of an ignored monitor is accepted');
     assert(!on_active_workspace(fake_window(1), ignored), 'an ignored monitor must not accept any workspace');
-    assert(hint_target(true, true) === HINT_DIALOG && hint_target(true, false) === HINT_DIALOG &&
-        hint_target(false, true) === HINT_WINDOW && hint_target(false, false) === HINT_NONE, 'hint_target');
     const frame = hint_frame_rect({ x: 10, y: 20, width: 100, height: 50 }, 2);
     const plain = hint_frame_rect({ x: 0, y: 0, width: 10, height: 10 }, 0);
     assert(frame.x === 8 && frame.y === 18 && frame.width === 104 && frame.height === 54 &&
@@ -198,9 +193,14 @@ function verify_source_guards(js_files) {
     const cw = read_text(GLib.build_filenamev([REPO_ROOT, 'shell', 'window', 'controller_workspace.js']));
     const mt = read_text(GLib.build_filenamev([REPO_ROOT, 'shell', 'engine', 'modal', 'modal_tiler.js']));
     const xml = read_text(GLib.build_filenamev([REPO_ROOT, 'shell', 'schemas', 'org.gnome.shell.extensions.kelp.gschema.xml']));
-    assert(border.includes('window_hint_visible(this.win, ext)') && border.includes('dialog_has_focus()') &&
-        border.includes('addTopChrome') && signals.includes('ext.prev_focused[1] = null') &&
-        signals.includes('on_active_workspace') && shell.includes('if (this.awaiting_first_restack) return;'), 'guards');
+    const ma = read_text(GLib.build_filenamev([REPO_ROOT, 'shell', 'engine', 'modal', 'modal_actions.js']));
+    const ctrl = read_text(GLib.build_filenamev([REPO_ROOT, 'shell', 'window', 'controller.js']));
+    assert(border.includes('window_hint_visible(win, this.ext)') && border.includes('dialog_has_focus()') &&
+        border.includes('addTopChrome') && !border.includes('kelp-border-normal') &&
+        signals.includes('ext.prev_focused[1] = null') && signals.includes('on_active_workspace') &&
+        shell.includes('if (this.awaiting_first_restack) return;') && shell.includes('!actor.is_destroyed()') &&
+        !shell.includes('in_destruction') && ctrl.includes('cancel_drag_signal(this)') &&
+        !ma.includes('Node.stack_remove(ext.auto_tiler.forest'), 'guards');
     const apply_at = keys.indexOf('this.wm.apply('), enable_at = keys.indexOf('this.enable(this.global)');
     assert(apply_at !== -1 && enable_at !== -1 && apply_at < enable_at &&
         keys.includes('if (!keybindings) this.wm.restore();') && keys.includes("'maximize': ['<Super>Up']") &&

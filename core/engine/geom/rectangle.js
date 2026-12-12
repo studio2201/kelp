@@ -111,15 +111,6 @@ export class Rectangle {
             this.height === other.height
         );
     }
-
-    intersects(other) {
-        return (
-            this.x < other.x + other.width &&
-            this.x + this.width > other.x &&
-            this.y < other.y + other.height &&
-            this.y + this.height > other.y
-        );
-    }
 }
 
 // The anchor point of a rectangle on one of its sides: the centre, or the
@@ -142,20 +133,20 @@ function directional_distance(a, b, side_a, side_b) {
     return distance(point_at(a, side_a), point_at(b, side_b));
 }
 
-export function upward_distance(win_a, win_b) {
-    return directional_distance(win_a.get_frame_rect(), win_b.get_frame_rect(), Side.BOTTOM, Side.TOP);
+export function upward_distance(rect_a, rect_b) {
+    return directional_distance(rect_a, rect_b, Side.BOTTOM, Side.TOP);
 }
 
-export function rightward_distance(win_a, win_b) {
-    return directional_distance(win_a.get_frame_rect(), win_b.get_frame_rect(), Side.LEFT, Side.RIGHT);
+export function rightward_distance(rect_a, rect_b) {
+    return directional_distance(rect_a, rect_b, Side.LEFT, Side.RIGHT);
 }
 
-export function downward_distance(win_a, win_b) {
-    return directional_distance(win_a.get_frame_rect(), win_b.get_frame_rect(), Side.TOP, Side.BOTTOM);
+export function downward_distance(rect_a, rect_b) {
+    return directional_distance(rect_a, rect_b, Side.TOP, Side.BOTTOM);
 }
 
-export function leftward_distance(win_a, win_b) {
-    return directional_distance(win_a.get_frame_rect(), win_b.get_frame_rect(), Side.RIGHT, Side.LEFT);
+export function leftward_distance(rect_a, rect_b) {
+    return directional_distance(rect_a, rect_b, Side.RIGHT, Side.LEFT);
 }
 
 export function nearest_side(ext, origin, rect) {

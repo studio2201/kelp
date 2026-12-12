@@ -15,11 +15,7 @@ import {
 } from './ui/settings/prefs_pages.js';
 
 function bind_sync(ext_settings, keys, sync_fn, signals) {
-    for (const k of keys) {
-        if (ext_settings.settings_schema?.has_key(k)) {
-            signals.push([ext_settings, ext_settings.connect(`changed::${k}`, sync_fn)]);
-        }
-    }
+    for (const k of keys) signals.push([ext_settings, ext_settings.connect(`changed::${k}`, sync_fn)]);
 }
 
 function add_rows(group, builder, defs) {
@@ -79,12 +75,15 @@ function build_focus_group(settings) {
     ]);
     const focus_positions = [FocusPosition.TopLeft, FocusPosition.TopRight,
         FocusPosition.BottomLeft, FocusPosition.BottomRight, FocusPosition.Center];
+    const log_entries = Object.entries(LOG_LEVELS);
     const combos = add_rows(group, make_combo_row, [
         ['fl_combo', 'Focus Cursor Position', 'Target anchor when warping pointer to the active window',
             focus_positions, settings.mouse_cursor_focus_location(),
             (idx) => { if (idx >= 0) settings.set_mouse_cursor_focus_location(idx); }],
         ['ll_combo', 'Diagnostic Log Level', 'Verbosity for journalctl / GNOME Shell logs',
-            Object.keys(LOG_LEVELS), settings.log_level(), (idx) => { if (idx >= 0) settings.set_log_level(idx); }],
+            log_entries.map(([k]) => k),
+            Math.max(0, log_entries.findIndex(([, v]) => v === settings.log_level())),
+            (idx) => { if (idx >= 0) settings.set_log_level(log_entries[idx][1]); }],
     ]);
     const reset_row = new Adw.ActionRow({
         title: 'Reset to Kelp Defaults (border=2, space=6)',
@@ -112,9 +111,11 @@ function build_tiling_page(ext_settings, settings, signals) {
             [mode.st_sw, () => settings.stacking_with_mouse()], [mode.sk_sw, () => settings.show_skip_taskbar()],
             [focus.ffm_sw, () => settings.focus_follows_mouse()], [focus.mcf_sw, () => settings.mouse_cursor_follow()],
         ]) if (sw.active !== get()) sw.active = get();
+        const log_vals = Object.values(LOG_LEVELS);
         for (const [cb, get] of [
             [mode.mode_combo, () => Math.max(0, mode.mode_ids.indexOf(settings.tiling_mode()))],
-            [focus.fl_combo, () => settings.mouse_cursor_focus_location()], [focus.ll_combo, () => settings.log_level()],
+            [focus.fl_combo, () => settings.mouse_cursor_focus_location()],
+            [focus.ll_combo, () => Math.max(0, log_vals.indexOf(settings.log_level()))],
         ]) if (cb.selected !== get()) cb.selected = get();
         const mw = settings.max_window_width();
         if (mode.mw_spin.get_value_as_int() !== mw) mode.mw_spin.set_value(mw);
@@ -122,9 +123,7 @@ function build_tiling_page(ext_settings, settings, signals) {
     bind_sync(ext_settings, ['tiling-mode', 'tile-by-default', 'enable-shortcuts', 'smart-gaps',
         'snap-to-grid', 'stacking-with-mouse', 'show-skip-taskbar', 'max-window-width',
         'mouse-cursor-follow', 'mouse-cursor-focus-location', 'log-level'], sync_tiling, signals);
-    if (settings.wm?.settings_schema?.has_key('focus-mode')) {
-        signals.push([settings.wm, settings.wm.connect('changed::focus-mode', sync_tiling)]);
-    }
+    if (settings.wm) signals.push([settings.wm, settings.wm.connect('changed::focus-mode', sync_tiling)]);
     return page;
 }
 
@@ -227,6 +226,7 @@ export default class KelpPreferences extends ExtensionPreferences {
         const cleanup = () => {
             for (const [obj, sig] of signals) obj.disconnect(sig);
             signals.length = 0;
+            settings.destroy();
         };
         window.connect('close-request', () => {
             cleanup();

@@ -116,7 +116,7 @@ function add_link_row(group, title, subtitle, button_label, url, fallback_url = 
     const row = new Adw.ActionRow({ title, subtitle });
     const btn = new Gtk.Button({ label: button_label, valign: Gtk.Align.CENTER, css_classes: ['pill'] });
     btn.connect('clicked', () => {
-        const win = btn.get_root?.() ?? null;
+        const win = btn.get_root();
         const launcher = new Gtk.UriLauncher({ uri: url });
         launcher.launch(win, null, (_l, res) => {
             try {
@@ -158,7 +158,7 @@ export function build_shortcuts_page() {
     return page;
 }
 
-export function build_about_page(version_name = 'v2.8.10') {
+export function build_about_page(version_name = 'v2.8.11') {
     const page = new Adw.PreferencesPage({
         title: 'About & Support',
         icon_name: 'help-about-symbolic',
@@ -174,7 +174,7 @@ export function build_about_page(version_name = 'v2.8.10') {
         title: 'Kelp Release Version',
         subtitle: 'Zero-subprocess, zero-telemetry Wayland tiling extension for GNOME Shell',
     });
-    const clean_ver = String(version_name || '2.8.10').replace(/^v/, '');
+    const clean_ver = String(version_name || '2.8.11').replace(/^v/, '');
     ver_row.add_suffix(new Gtk.Label({
         label: `v${clean_ver}`, valign: Gtk.Align.CENTER, css_classes: ['monospace'],
     }));

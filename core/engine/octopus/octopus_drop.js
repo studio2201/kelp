@@ -2,17 +2,19 @@
 // Interactive drag-and-drop placement, window tree swapping, and unstacking.
 
 import * as geom from '../geom/rectangle.js';
+import { is_on_active_workspace } from '../tilers.js';
 import * as node from './node.js';
 
+const SIDE_PLACEMENTS = new Map([
+    [geom.Side.LEFT, [geom.Orientation.HORIZONTAL, true]],
+    [geom.Side.RIGHT, [geom.Orientation.HORIZONTAL, false]],
+    [geom.Side.TOP, [geom.Orientation.VERTICAL, true]],
+    [geom.Side.BOTTOM, [geom.Orientation.VERTICAL, false]],
+]);
+
 function cursor_placement(ext, area, cursor) {
-    const { LEFT, RIGHT, TOP, BOTTOM } = geom.Side;
-    const { HORIZONTAL, VERTICAL } = geom.Orientation;
     const [, side] = geom.nearest_side(ext, [cursor.x, cursor.y], area);
-    const sides = new Map([
-        [LEFT, [HORIZONTAL, true]], [RIGHT, [HORIZONTAL, false]],
-        [TOP, [VERTICAL, true]], [BOTTOM, [VERTICAL, false]],
-    ]);
-    const res = sides.get(side) ?? null;
+    const res = SIDE_PLACEMENTS.get(side) ?? null;
     return res ? { orientation: res[0], swap: res[1] } : null;
 }
 
@@ -93,11 +95,8 @@ export function attach_swap(auto_tiler, ext, a, b) {
     b_fn();
     a_win.stack = b_stack;
     b_win.stack = a_stack;
-    const act_ws = ext.active_workspace();
     for (const w of [a_win, b_win]) {
-        if (ext.should_ignore_workspace(w.meta.get_monitor()) || w.workspace_id() === act_ws) {
-            w.meta.get_compositor_private()?.show();
-        }
+        if (is_on_active_workspace(w, ext)) w.meta.get_compositor_private()?.show();
     }
     auto_tiler.tile(ext, a_fork, a_fork.area);
     auto_tiler.tile(ext, b_fork, b_fork.area);
@@ -155,11 +154,8 @@ export function on_drop(auto_tiler, ext, win, via_overview = false) {
     if (windowless) {
         auto_tiler.detach_window(ext, win.entity);
         auto_tiler.attach_to_monitor(ext, win, [monitor, workspace], ext.settings.smart_gaps());
-    } else if (attach_to) {
-        place_or_stack(auto_tiler, ext, win, attach_to, cursor);
     } else {
-        auto_tiler.detach_window(ext, win.entity);
-        attach_mon();
+        place_or_stack(auto_tiler, ext, win, attach_to, cursor);
     }
 }
 

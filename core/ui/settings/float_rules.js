@@ -56,12 +56,30 @@ export const DEFAULT_RULES = Object.freeze([
     { title: '^Picture-in-Picture$' },
 ]);
 
-export const DEFAULT_FLOAT_RULES = DEFAULT_RULES;
-
 const REGEX_CACHE = new Map();
 const MAX_PATTERN_LEN = 256;
 const MAX_TARGET_LEN = 512;
 const NESTED_QUANT_RX = /\([^()]*[+*][^()]*\)[+*?{]/;
+const REGEX_META_RX = /[\\^$.*+?()[\]{}|]/;
+const escape_re = (s) => s.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&');
+
+const DEFAULT_CLASS_SET = new Set();
+const DEFAULT_CLASS_LITERALS = [];
+const DEFAULT_COMPLEX_RULES = [];
+for (const rule of DEFAULT_RULES) {
+    if (rule.class && !rule.title && !REGEX_META_RX.test(rule.class)) {
+        const lit = rule.class.trim();
+        if (lit.length > 0) {
+            DEFAULT_CLASS_SET.add(lit.toLowerCase());
+            DEFAULT_CLASS_LITERALS.push(lit);
+        }
+    } else {
+        DEFAULT_COMPLEX_RULES.push(rule);
+    }
+}
+const DEFAULT_CLASS_RX = DEFAULT_CLASS_LITERALS.length > 0
+    ? new RegExp(DEFAULT_CLASS_LITERALS.map(escape_re).join('|'), 'i')
+    : null;
 
 export function clear_regex_cache() {
     REGEX_CACHE.clear();
@@ -72,10 +90,10 @@ function safe_regex_match(pattern, target) {
     if (pattern.length === 0 || pattern.length > MAX_PATTERN_LEN) return false;
     const bounded = target.length > MAX_TARGET_LEN ? target.slice(0, MAX_TARGET_LEN) : target;
     if (pattern.toLowerCase() === bounded.toLowerCase()) return true;
-    if (NESTED_QUANT_RX.test(pattern)) return false;
     try {
         let rx = REGEX_CACHE.get(pattern);
         if (!rx) {
+            if (NESTED_QUANT_RX.test(pattern)) return false;
             if (REGEX_CACHE.size >= MAX_RULE_COUNT) REGEX_CACHE.clear();
             rx = new RegExp(pattern, 'i');
             REGEX_CACHE.set(pattern, rx);
@@ -114,8 +132,7 @@ export class Config {
     constructor(settings = null) {
         this.settings = settings;
         this.float = [];
-        this.skiptaskbarhidden = [];
-        this.log_on_focus = false;
+        this.gen = 0;
     }
 
     add_app_exception(wm_class) {
@@ -124,6 +141,7 @@ export class Config {
             if (!r.disabled && r.class === wm_class && r.title === undefined) return;
         }
         this.float.push({ class: String(wm_class), disabled: false });
+        this.gen += 1;
         this.save();
     }
 
@@ -133,7 +151,13 @@ export class Config {
         for (const rule of this.float) {
             if (rule_matches(rule, cls, title)) return !rule.disabled;
         }
-        for (const rule of DEFAULT_RULES) {
+        if (cls) {
+            const bounded = cls.length > MAX_TARGET_LEN ? cls.slice(0, MAX_TARGET_LEN) : cls;
+            if (DEFAULT_CLASS_SET.has(bounded.toLowerCase()) || DEFAULT_CLASS_RX?.test(bounded)) {
+                return true;
+            }
+        }
+        for (const rule of DEFAULT_COMPLEX_RULES) {
             if (rule_matches(rule, cls, title)) return true;
         }
         return false;
@@ -154,24 +178,23 @@ export class Config {
                 }
             }
             this.float.push({ class: wm_class, title: wm_title, disabled: true });
+            this.gen += 1;
             this.save();
             return;
         }
         this.float = this.float.filter((v) => !(v.disabled && v.class === wm_class && v.title === wm_title));
+        this.gen += 1;
         this.save();
     }
 
     remove_user_exception(wm_class, wm_title) {
         this.float = this.float.filter((v) => !(!v.disabled && v.class === wm_class && v.title === wm_title));
+        this.gen += 1;
         this.save();
     }
 
     to_json() {
-        return JSON.stringify(
-            { float: this.float, skiptaskbarhidden: this.skiptaskbarhidden, log_on_focus: this.log_on_focus },
-            null,
-            2,
-        );
+        return JSON.stringify({ float: this.float }, null, 2);
     }
 
     static from_json(json) {
@@ -187,10 +210,6 @@ export class Config {
             c.float = Array.isArray(parsed.float)
                 ? parsed.float.slice(0, MAX_RULE_COUNT).map(sanitize_rule).filter(Boolean)
                 : [];
-            c.skiptaskbarhidden = Array.isArray(parsed.skiptaskbarhidden)
-                ? parsed.skiptaskbarhidden.slice(0, MAX_RULE_COUNT).filter((s) => typeof s === 'string')
-                : [];
-            c.log_on_focus = Boolean(parsed.log_on_focus);
             return Ok(c);
         } catch (error) {
             return Err(`failed to parse config JSON: ${error}`);
@@ -208,8 +227,7 @@ export class Config {
         const res = Config.from_json(this.settings.float_rules_json());
         if (res.kind === 1) {
             this.float = res.value.float;
-            this.skiptaskbarhidden = res.value.skiptaskbarhidden;
-            this.log_on_focus = res.value.log_on_focus;
+            this.gen += 1;
         }
     }
 }

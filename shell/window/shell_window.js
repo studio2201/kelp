@@ -5,7 +5,7 @@ import Meta from 'gi://Meta';
 import Mtk from 'gi://Mtk';
 import { entity_eq } from '../../core/engine/ecs/world.js';
 import { Rectangle } from '../../core/engine/geom/rectangle.js';
-import { WindowBorder, place_cursor_on_rect } from './window_border.js';
+import { place_cursor_on_rect } from './window_border.js';
 
 // GNOME OS's lock screen (org.openooda.screensaver) is an ordinary NORMAL window
 // that lives in the user session and is not signalled by a session-mode change.
@@ -14,17 +14,15 @@ import { WindowBorder, place_cursor_on_rect } from './window_border.js';
 const SCREEN_LOCK_PATTERN = /screensaver|screen[-_ ]?shield/i;
 
 export function is_screen_lock_window(meta) {
-    const app_id = meta.get_gtk_application_id?.() ?? '';
+    const app_id = meta.get_gtk_application_id() ?? '';
     if (SCREEN_LOCK_PATTERN.test(app_id)) return true;
 
-    const wm_class = meta.get_wm_class?.() ?? '';
-    if (SCREEN_LOCK_PATTERN.test(wm_class)) return true;
-
-    return false;
+    const wm_class = meta.get_wm_class() ?? '';
+    return SCREEN_LOCK_PATTERN.test(wm_class);
 }
 
 export class ShellWindow {
-    constructor(entity, window, _window_type, ext) {
+    constructor(entity, window, ext) {
         this.entity = entity;
         this.meta = window;
         this.ext = ext;
@@ -38,7 +36,8 @@ export class ShellWindow {
         this.prev_rect = null;
         this.target_rect = null;
         this._move_seq = 0;
-        this.border = new WindowBorder(this);
+        this._pending_move = false;
+        this._float_cache = null;
         this.window_signals = [];
         this.bind_window_events();
         this.update_border_layout();
@@ -74,11 +73,10 @@ export class ShellWindow {
         });
     }
 
-    activate(ext_or_move = true, maybe_move = true) {
+    activate(move_mouse = true) {
         // Mutter asserts on raise/focus before a new window is in its stack;
         // the window is activated once 'restacked' has been seen.
         if (this.awaiting_first_restack) return;
-        const move_mouse = typeof ext_or_move === 'boolean' ? ext_or_move : maybe_move;
         const ext = this.ext;
         const ws = this.meta.get_workspace();
         this.meta.unminimize();
@@ -91,7 +89,8 @@ export class ShellWindow {
     }
 
     actor_exists() {
-        return this.meta !== null && !this.meta.in_destruction?.() && this.meta.get_compositor_private() !== null;
+        const actor = this.meta?.get_compositor_private();
+        return Boolean(actor && !actor.is_destroyed());
     }
 
     is_maximized() {
@@ -107,19 +106,21 @@ export class ShellWindow {
         if (this.meta.is_override_redirect() || this.meta.get_transient_for() !== null) return false;
         if (this.meta.is_skip_taskbar() && !ext.settings.show_skip_taskbar()) return false;
 
-        const wm_class = this.meta.get_wm_class();
-        const wm_title = this.meta.get_title();
+        const wm_class = this.meta.get_wm_class(), wm_title = this.meta.get_title();
         if (wm_class === null && wm_title === null) return false;
         if (typeof wm_title === 'string' && (wm_title.startsWith('Desktop Icons ') || wm_title.includes('@!'))) {
             return false;
         }
-        if (ext.conf.window_shall_float(wm_class, wm_title)) return ext.contains_tag(this.entity, 3);
-        return true;
+        const gen = ext.conf.gen ?? 0;
+        let cache = this._float_cache;
+        if (!cache || cache.cls !== wm_class || cache.title !== wm_title || cache.gen !== gen) {
+            cache = { cls: wm_class, title: wm_title, gen, val: ext.conf.window_shall_float(wm_class, wm_title) };
+            this._float_cache = cache;
+        }
+        return cache.val ? ext.contains_tag(this.entity, 3) : true;
     }
 
-    unmaximize() {
-        this.meta.unmaximize();
-    }
+    unmaximize() { this.meta.unmaximize(); }
 
     move(ext, rect, on_complete) {
         if (!this.actor_exists() || this.meta.is_fullscreen()) {
@@ -132,13 +133,21 @@ export class ShellWindow {
             x: Math.round(clone.x), y: Math.round(clone.y),
             width: Math.max(1, Math.round(clone.width)), height: Math.max(1, Math.round(clone.height)),
         });
-        let target_mon = global.display?.get_monitor_index_for_rect?.(mtk_rect) ?? -1;
+        let target_mon = global.display.get_monitor_index_for_rect(mtk_rect);
         if (target_mon < 0) target_mon = this.meta.get_monitor();
         const work_area = ext.monitor_work_area(target_mon);
         if (work_area) clone.clamp(work_area);
         const x = Math.round(clone.x), y = Math.round(clone.y);
         const w = Math.max(1, Math.round(clone.width)), h = Math.max(1, Math.round(clone.height));
+        const cur = this.meta.get_frame_rect();
+        if (!this._pending_move && target_mon === this.meta.get_monitor() && !this.is_maximized() &&
+            cur.x === x && cur.y === y && cur.width === w && cur.height === h) {
+            ext.size_signals_unblock(this);
+            if (on_complete) on_complete();
+            return;
+        }
         const seq = (this._move_seq = (this._move_seq || 0) + 1);
+        this._pending_move = true;
         this.target_rect = new Rectangle([x, y, w, h]);
         this.hide_border();
         ext.size_signals_block(this);
@@ -153,45 +162,41 @@ export class ShellWindow {
                 if (on_complete) on_complete();
                 return;
             }
+            this._pending_move = false;
             if (!this.actor_exists() || this.meta.is_fullscreen()) {
                 ext.size_signals_unblock(this);
                 if (on_complete) on_complete();
                 return;
             }
             try {
-                const actor = this.meta.get_compositor_private();
-                if (actor && typeof actor.remove_all_transitions === 'function') actor.remove_all_transitions();
+                this.meta.get_compositor_private()?.remove_all_transitions();
                 this.meta.move_resize_frame(true, x, y, w, h);
                 ext.monitors.insert(this.entity, [this.meta.get_monitor(), this.workspace_id()]);
                 if (on_complete) on_complete();
                 this.show_border(ext);
             } finally {
-                ext.register_fn(() => {
-                    if (seq === this._move_seq) ext.size_signals_unblock(this);
-                });
+                ext.register_fn(() => seq === this._move_seq && ext.size_signals_unblock(this));
             }
         };
         ext.register_fn(apply);
     }
 
-    name(_ext) { return this.meta.get_wm_class() || 'Application'; }
+    name() { return this.meta.get_wm_class() || 'Application'; }
     rect() { return Rectangle.from_meta(this.meta.get_frame_rect()); }
     title() { return this.meta.get_title() || this.meta.get_wm_class() || ''; }
     workspace_id() {
         const ws = this.meta.get_workspace();
         return ws ? ws.index() : 0;
     }
-    hide_border() { if (this.border) this.border.hide(); }
+    hide_border() { if (this.ext.window_border?.win === this) this.ext.window_border.hide(); }
     show_border(ext = this.ext) {
-        if (!this.border) return;
         const f = ext.focus_window();
-        if (f === this || entity_eq(ext.focused_window_entity(), this.entity)) this.border.show(ext);
+        if (f === this || entity_eq(ext.focused_window_entity(), this.entity)) ext.window_border?.show(this);
     }
     update_border_layout() {
-        if (!this.border) return;
         const f = this.ext.focus_window();
-        if (f === this || entity_eq(this.ext.focused_window_entity(), this.entity)) this.border.show(this.ext);
-        else this.border.hide();
+        if (f === this || entity_eq(this.ext.focused_window_entity(), this.entity)) this.ext.window_border?.show(this);
+        else this.hide_border();
     }
 
     window_changed() {
@@ -245,7 +250,7 @@ export class ShellWindow {
     destroy() {
         if (this.meta) for (const sig of this.window_signals) this.meta.disconnect(sig);
         this.window_signals = [];
-        this.border?.destroy();
-        this.border = null;
+        this.hide_border();
+        this._float_cache = null;
     }
 }

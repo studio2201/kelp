@@ -29,10 +29,8 @@ function number_entry(label, { value, min = 0, max = 128, get_current = null }, 
     const text = entry.clutter_text;
     text.set_max_length(3);
     entry.connect('key-release-event', (_actor, event) => {
-        const sym = event.get_key_symbol?.(), code = event.get_key_code?.();
-        if (sym !== Clutter.KEY_Return && sym !== Clutter.KEY_KP_Enter && code !== 36 && code !== 104) {
-            return Clutter.EVENT_PROPAGATE;
-        }
+        const sym = event.get_key_symbol();
+        if (sym !== Clutter.KEY_Return && sym !== Clutter.KEY_KP_Enter) return Clutter.EVENT_PROPAGATE;
         apply_val(entry.get_text());
         return Clutter.EVENT_STOP;
     });
@@ -85,9 +83,8 @@ const KelpButton = GObject.registerClass(
         }
 
         _disable_click_gesture() {
-            if (!this._clickGesture) return;
             this._clickGesture.set_enabled(false);
-            if (this._clickGesture.get_actor?.() === this) this.remove_action(this._clickGesture);
+            if (this._clickGesture.get_actor() === this) this.remove_action(this._clickGesture);
         }
 
         setMenu(menu) {
@@ -100,11 +97,8 @@ const KelpButton = GObject.registerClass(
             return mode === 'otter' ? this.icon_otter : this.icon_octopus;
         }
 
-        sync_icon(mode_or_bool) {
-            if (!this.icon) return;
-            let mode = mode_or_bool;
-            if (typeof mode_or_bool === 'boolean') mode = mode_or_bool ? 'octopus' : 'otter';
-            this.icon.gicon = this._icon_for_mode(mode);
+        sync_icon(mode) {
+            if (this.icon) this.icon.gicon = this._icon_for_mode(mode);
         }
 
         _on_button_press(event) {
@@ -197,8 +191,16 @@ export class Indicator {
         this.smart_gaps = toggle_item(_('Smart Gaps'), ext.settings.smart_gaps(), (v) => ext.settings.set_smart_gaps(v));
         const [gap_item, gap_entry] = number_entry(_('Gaps'),
             { value: ext.settings.gap_inner(), min: 0, max: 64, get_current: () => ext.settings.gap_inner() }, (v) => {
-                ext.settings.set_gap_inner(v);
-                ext.settings.set_gap_outer(v);
+                ext._batch_retile = true;
+                ext.settings.ext.delay();
+                try {
+                    ext.settings.set_gap_inner(v);
+                    ext.settings.set_gap_outer(v);
+                } finally {
+                    ext.settings.ext.apply();
+                    ext._batch_retile = false;
+                    ext.retile_workspace();
+                }
             });
         this.entry_gaps = gap_entry;
         const [size_item, size_entry] = number_entry(_('Active Hint Thickness'),
@@ -221,7 +223,7 @@ export class Indicator {
         menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
         for (const item of [this.active_hint, this.smart_gaps, size_item, border_item, gap_item]) menu.addMenuItem(item);
         menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
-        add_action('Settings & About…', () => ext.extension?.openPreferences?.());
+        add_action('Settings & About…', () => ext.extension.openPreferences());
     }
 
     sync_mode(mode) {

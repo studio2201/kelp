@@ -46,7 +46,7 @@ export function toggle_floating_window(tiler, ext) {
         tiler.detach_window(ext, focused.entity);
         ext.add_tag(focused.entity, Ecs.Floating);
     }
-    ext.register_fn?.(() => focused.activate(ext, true));
+    ext.register_fn?.(() => focused.activate(true));
 }
 
 export function cascade_otter_windows(ext, focused = ext.focus_window?.()) {
@@ -96,10 +96,10 @@ export function snap_otter_window(ext, dir) {
     else rect = default_float_rect(area, 2, 0);
     win.floating_rect = rect.clone();
     win.move(ext, rect);
-    ext.register_fn(() => win.activate(ext, true));
+    ext.register_fn(() => win.activate(true));
 }
 
-export function auto_tile(tiler, ext, win, ignore_focus = false) {
+export function auto_tile(tiler, ext, win, ignore_focus = false, arrange = true) {
     if (!win) return;
     tiler.detach_window(ext, win.entity);
     const strip = tiler._strip(ext.workspace_id(win));
@@ -109,7 +109,7 @@ export function auto_tile(tiler, ext, win, ignore_focus = false) {
     strip.active = insert_at;
     tiler.attached.insert(win.entity, win.entity);
     tiler._sync_scroll(strip);
-    tiler.arrange_strip(ext, strip);
+    if (arrange) tiler.arrange_strip(ext, strip);
 }
 
 export function _sync_scroll(tiler, strip) {
