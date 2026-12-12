@@ -5,7 +5,7 @@ import Gio from 'gi://Gio';
 import St from 'gi://St';
 import * as log from '../../core/engine/ecs/events.js';
 import { Rectangle } from '../../core/engine/geom/rectangle.js';
-import { parse_rgba } from '../ui/settings/gsettings.js';
+import { parse_rgba } from '../ui/settings/color.js';
 
 export function sync_accent_styles(ext) {
     if (ext.settings?.is_high_contrast?.()) {
@@ -48,21 +48,17 @@ export function update_scale(ext) {
     ext.dpi = dpi;
     ext.column_size = ext.settings.column_size() * dpi;
     ext.row_size = ext.settings.row_size() * dpi;
-    ext.gap_inner_prev = ext.gap_inner || 0;
     ext.gap_inner = ext.settings.gap_inner() * dpi;
     ext.gap_inner_half = Math.round(ext.gap_inner / 2);
-    ext.gap_outer_prev = ext.gap_outer || 0;
     ext.gap_outer = ext.settings.gap_outer() * dpi;
 }
 
 export function set_gap_inner(ext, gap) {
-    ext.gap_inner_prev = ext.gap_inner;
     ext.gap_inner = gap * ext.dpi;
     ext.gap_inner_half = Math.round(ext.gap_inner / 2);
 }
 
 export function set_gap_outer(ext, gap) {
-    ext.gap_outer_prev = ext.gap_outer;
     ext.gap_outer = gap * ext.dpi;
 }
 
@@ -76,7 +72,11 @@ export function update_display_configuration(ext, workareas_only) {
             if (!win.is_tilable(ext) || win.meta.minimized) continue;
             const rect = (win.floating_rect ?? win.rect()).clone();
             const area = monitor_work_area(ext, win.meta.get_monitor());
-            if (area) { rect.clamp(area); win.floating_rect = rect; win.move(ext, rect); }
+            if (area) {
+                rect.clamp(area);
+                win.floating_rect = rect;
+                win.move(ext, rect);
+            }
         }
         return;
     }
@@ -86,7 +86,6 @@ export function update_display_configuration(ext, workareas_only) {
     }
     const display = global.display;
     if (!display) return;
-
     const n_monitors = display.get_n_monitors();
     if (n_monitors === 0) return;
     const n_ws = Math.max(1, global.workspace_manager?.get_n_workspaces?.() ?? 1);
@@ -133,15 +132,25 @@ export function sync_seahorse_peeks(ext, strip_id, rects) {
     }
     if (!rects || !active || has_fs || (!rects.left && !rects.right)) {
         const old = ext.seahorse_peeks.get(key);
-        if (old) { old.left?.destroy?.(); old.right?.destroy?.(); ext.seahorse_peeks.delete(key); }
+        if (old) {
+            old.left?.destroy?.();
+            old.right?.destroy?.();
+            ext.seahorse_peeks.delete(key);
+        }
         return;
     }
     let pair = ext.seahorse_peeks.get(key);
-    if (!pair) { pair = { left: null, right: null }; ext.seahorse_peeks.set(key, pair); }
+    if (!pair) {
+        pair = { left: null, right: null };
+        ext.seahorse_peeks.set(key, pair);
+    }
     for (const [side, delta] of [['left', -1], ['right', 1]]) {
         const r = rects[side];
         if (!r) {
-            if (pair[side]) { pair[side].destroy(); pair[side] = null; }
+            if (pair[side]) {
+                pair[side].destroy();
+                pair[side] = null;
+            }
             continue;
         }
         if (!pair[side]) {
@@ -194,9 +203,9 @@ export function load_theme(ext) {
     ext._loading_theme = true;
     try {
         unload_theme(ext);
-        const style = ext.settings.is_high_contrast()
-            ? 'highcontrast.css'
-            : ext.settings.is_dark_shell() ? 'dark.css' : 'light.css';
+        let style = 'light.css';
+        if (ext.settings.is_high_contrast()) style = 'highcontrast.css';
+        else if (ext.settings.is_dark()) style = 'dark.css';
         const file = Gio.File.new_for_path(`${ext.path}/ui/${style}`);
         const theme = St.ThemeContext.get_for_stage(global.stage).get_theme();
         if (theme) {

@@ -116,13 +116,8 @@ function reassign_child_to_parent(forest, child_entity, parent_entity, branch) {
 
 export function reassign_to_parent(forest, child, reassign) {
     const p = forest.parents.get(child.entity);
-    if (p) {
-        const p_fork = forest.forks.get(p);
-        if (p_fork) {
-            if (p_fork.left.is_fork(child.entity)) p_fork.left = reassign;
-            else p_fork.right = reassign;
-            reassign_sibling(forest, reassign, p);
-        }
+    if (!p) return;
+    if (!reassign_child_to_parent(forest, child.entity, p, reassign)) {
         forest.delete_entity(child.entity);
     }
 }
@@ -154,50 +149,23 @@ function remove_from_stack(forest, ext, stack, window, on_last) {
     if (win) win.stack = null;
 }
 
-export function readjust_fork_ratio_by_left(forest, ext, left_length, fork) {
+function readjust_fork_ratio(forest, ext, left_length, fork) {
     fork.set_ratio(left_length).measure(forest, ext, fork.area, forest.on_record());
 }
 
-export function readjust_fork_ratio_by_right(forest, ext, right_length, fork, fork_length) {
-    readjust_fork_ratio_by_left(forest, ext, fork_length - right_length, fork);
-}
-
-export function grow_sibling(forest, ext, fork_e, fork_c, is_left, movement, crect) {
-    const resize_fork = () => resize_fork_in_forest(forest, ext, fork_e, crect, movement, false);
-    if (fork_c.is_horizontal()) {
-        if ((movement & (DOWN | UP)) !== 0) resize_fork();
-        else if (is_left) {
-            if ((movement & RIGHT) !== 0) readjust_fork_ratio_by_left(forest, ext, crect.width, fork_c);
-            else resize_fork();
-        } else if ((movement & RIGHT) !== 0) resize_fork();
-        else readjust_fork_ratio_by_right(forest, ext, crect.width, fork_c, fork_c.area.width);
-    } else {
-        if ((movement & (LEFT | RIGHT)) !== 0) resize_fork();
-        else if (is_left) {
-            if ((movement & DOWN) !== 0) readjust_fork_ratio_by_left(forest, ext, crect.height, fork_c);
-            else resize_fork();
-        } else if ((movement & DOWN) !== 0) resize_fork();
-        else readjust_fork_ratio_by_right(forest, ext, crect.height, fork_c, fork_c.area.height);
-    }
-}
-
-export function shrink_sibling(forest, ext, fork_e, fork_c, is_left, movement, crect) {
-    const resize_fork = () => resize_fork_in_forest(forest, ext, fork_e, crect, movement, true);
+export function resize_sibling(forest, ext, fork_e, fork_c, is_left, movement, crect, shrunk) {
     if (!fork_c.area) return;
-    if (fork_c.is_horizontal()) {
-        if ((movement & (DOWN | UP)) !== 0) resize_fork();
-        else if (is_left) {
-            if ((movement & LEFT) !== 0) readjust_fork_ratio_by_left(forest, ext, crect.width, fork_c);
-            else resize_fork();
-        } else if ((movement & LEFT) !== 0) resize_fork();
-        else readjust_fork_ratio_by_right(forest, ext, crect.width, fork_c, fork_c.area.array[2]);
+    const horiz = fork_c.is_horizontal();
+    const perp = horiz ? (DOWN | UP) : (LEFT | RIGHT);
+    const dir = horiz ? (shrunk ? LEFT : RIGHT) : (shrunk ? UP : DOWN);
+    const len = horiz ? crect.width : crect.height;
+    const total = horiz ? fork_c.area.width : fork_c.area.height;
+    if ((movement & perp) !== 0 || Boolean(is_left) !== ((movement & dir) !== 0)) {
+        resize_fork_in_forest(forest, ext, fork_e, crect, movement, shrunk);
+    } else if (is_left) {
+        readjust_fork_ratio(forest, ext, len, fork_c);
     } else {
-        if ((movement & (LEFT | RIGHT)) !== 0) resize_fork();
-        else if (is_left) {
-            if ((movement & UP) !== 0) readjust_fork_ratio_by_left(forest, ext, crect.height, fork_c);
-            else resize_fork();
-        } else if ((movement & UP) !== 0) resize_fork();
-        else readjust_fork_ratio_by_right(forest, ext, crect.height, fork_c, fork_c.area.array[3]);
+        readjust_fork_ratio(forest, ext, total - len, fork_c);
     }
 }
 
@@ -239,13 +207,4 @@ export function resize_fork_in_forest(forest, ext, child_e, crect, mov, shrunk) 
         : (is_left ? crect.y + crect.height - child.area.y : Math.max(32, Math.round(crect.y - child.area.y)));
     child.set_ratio(length);
     child.measure(forest, ext, child.area, forest.on_record());
-}
-
-export function display_fork(forest, _ext) {
-    let fmt = '';
-    for (const [entity] of forest.toplevel.values()) {
-        const fork = forest.forks.get(entity);
-        fmt += fork ? ` ${fork.area ? fork.area.fmt() : 'unknown'}\n` : ` Fork(${entity}) Invalid\n`;
-    }
-    return fmt;
 }

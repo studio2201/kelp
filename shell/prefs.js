@@ -6,13 +6,31 @@ import Gdk from 'gi://Gdk';
 import Gtk from 'gi://Gtk';
 import { ExtensionPreferences } from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 import { FocusPosition } from '../core/engine/geom/focus.js';
-import { format_rgba, parse_rgba } from './ui/settings/gsettings.js';
+import { format_rgba, parse_rgba, sync_color_across_suite } from './ui/settings/color.js';
 import { ExtensionSettings } from './ui/settings/gsettings.js';
 import { LOG_LEVELS } from '../core/engine/ecs/events.js';
 import {
-    BORDER_PRESETS, build_about_page, build_shortcuts_page, make_combo_row, make_spin_row, make_switch_row,
-    sync_color_across_suite,
+    BORDER_PRESETS, build_about_page, build_shortcuts_page,
+    make_combo_row, make_spin_row, make_switch_row,
 } from './ui/settings/prefs_pages.js';
+
+function bind_sync(ext_settings, keys, sync_fn, signals) {
+    for (const k of keys) {
+        if (ext_settings.settings_schema?.has_key(k)) {
+            signals.push([ext_settings, ext_settings.connect(`changed::${k}`, sync_fn)]);
+        }
+    }
+}
+
+function add_rows(group, builder, defs) {
+    const out = {};
+    for (const [key, ...args] of defs) {
+        const [row, widget] = builder(...args);
+        group.add(row);
+        out[key] = widget;
+    }
+    return out;
+}
 
 function build_mode_group(settings) {
     const group = new Adw.PreferencesGroup({
@@ -26,25 +44,26 @@ function build_mode_group(settings) {
         mode_labels, Math.max(0, mode_ids.indexOf(settings.tiling_mode())),
         (idx) => { if (idx >= 0 && idx < mode_ids.length) settings.set_tiling_mode(mode_ids[idx]); },
     );
-    const [tile_row, tile_sw] = make_switch_row(
-        'Tile Windows by Default', 'Automatically tile newly launched normal windows',
-        settings.tile_by_default(), (v) => settings.set_tile_by_default(v),
-    );
-    const [sc_row, sc_sw] = make_switch_row('Enable Keyboard Shortcuts', 'Master toggle for all Kelp shortcuts',
-        settings.enable_shortcuts(), (v) => settings.set_enable_shortcuts(v));
-    const [sg_row, sg_sw] = make_switch_row('Smart Gaps', 'Hide outer workspace gaps when only 1 window is visible',
-        settings.smart_gaps(), (v) => settings.set_smart_gaps(v));
-    const [sn_row, sn_sw] = make_switch_row('Snap to Grid', 'Snap floating windows to grid in adjustment mode',
-        settings.snap_to_grid(), (v) => settings.set_snap_to_grid(v));
-    const [st_row,
-        st_sw] = make_switch_row('Mouse-Driven Stacking', 'Allow dropping a window onto a stack header with the mouse',
-        settings.stacking_with_mouse(), (v) => settings.set_stacking_with_mouse(v));
-    const [sk_row, sk_sw] = make_switch_row('Include Minimize-to-Tray Windows', 'Tile windows that set the skip-taskbar hint',
-        settings.show_skip_taskbar(), (v) => settings.set_show_skip_taskbar(v));
-    const [mw_row, mw_spin] = make_spin_row('Max Window Columns / Width (px)', 'Maximum width of tiled windows (0 = unlimited)',
+    group.add(mode_row);
+    const sws = add_rows(group, make_switch_row, [
+        ['tile_sw', 'Tile Windows by Default', 'Automatically tile newly launched normal windows',
+            settings.tile_by_default(), (v) => settings.set_tile_by_default(v)],
+        ['sc_sw', 'Enable Keyboard Shortcuts', 'Master toggle for all Kelp shortcuts',
+            settings.enable_shortcuts(), (v) => settings.set_enable_shortcuts(v)],
+        ['sg_sw', 'Smart Gaps', 'Hide outer workspace gaps when only 1 window is visible',
+            settings.smart_gaps(), (v) => settings.set_smart_gaps(v)],
+        ['sn_sw', 'Snap to Grid', 'Snap floating windows to grid in adjustment mode',
+            settings.snap_to_grid(), (v) => settings.set_snap_to_grid(v)],
+        ['st_sw', 'Mouse-Driven Stacking', 'Allow dropping a window onto a stack header with the mouse',
+            settings.stacking_with_mouse(), (v) => settings.set_stacking_with_mouse(v)],
+        ['sk_sw', 'Include Minimize-to-Tray Windows', 'Tile windows that set the skip-taskbar hint',
+            settings.show_skip_taskbar(), (v) => settings.set_show_skip_taskbar(v)],
+    ]);
+    const [mw_row, mw_spin] = make_spin_row('Max Window Columns / Width (px)',
+        'Maximum width of tiled windows (0 = unlimited)',
         settings.max_window_width(), 0, 7680, 64, (v) => settings.set_max_window_width(v));
-    for (const r of [mode_row, tile_row, sc_row, sg_row, sn_row, st_row, sk_row, mw_row]) group.add(r);
-    return { group, mode_ids, mode_combo, tile_sw, sc_sw, sg_sw, sn_sw, st_sw, sk_sw, mw_spin };
+    group.add(mw_row);
+    return { group, mode_ids, mode_combo, ...sws, mw_spin };
 }
 
 function build_focus_group(settings) {
@@ -52,22 +71,21 @@ function build_focus_group(settings) {
         title: 'Pointer &amp; Focus Navigation',
         description: 'Configure mouse focus tracking and cursor warping on keyboard navigation',
     });
-    const [ffm_row, ffm_sw] = make_switch_row('Focus Follows Mouse', 'Focus windows automatically when the pointer enters them',
-        settings.focus_follows_mouse(), (v) => settings.set_focus_follows_mouse(v));
-    const [mcf_row,
-        mcf_sw] = make_switch_row('Pointer Follows Active Window',
-            'Warp cursor into the newly focused window on keyboard navigation',
-            settings.mouse_cursor_follow(), (v) => settings.set_mouse_cursor_follow(v));
+    const sws = add_rows(group, make_switch_row, [
+        ['ffm_sw', 'Focus Follows Mouse', 'Focus windows automatically when the pointer enters them',
+            settings.focus_follows_mouse(), (v) => settings.set_focus_follows_mouse(v)],
+        ['mcf_sw', 'Pointer Follows Active Window', 'Warp cursor into the newly focused window on keyboard navigation',
+            settings.mouse_cursor_follow(), (v) => settings.set_mouse_cursor_follow(v)],
+    ]);
     const focus_positions = [FocusPosition.TopLeft, FocusPosition.TopRight,
         FocusPosition.BottomLeft, FocusPosition.BottomRight, FocusPosition.Center];
-    const [fl_row,
-        fl_combo] = make_combo_row('Focus Cursor Position', 'Target anchor when warping pointer to the active window',
-        focus_positions, settings.mouse_cursor_focus_location(),
-        (idx) => { if (idx >= 0) settings.set_mouse_cursor_focus_location(idx); });
-    const [ll_row, ll_combo] = make_combo_row('Diagnostic Log Level', 'Verbosity for journalctl / GNOME Shell logs',
-        Object.keys(LOG_LEVELS), settings.log_level(),
-        (idx) => { if (idx >= 0) settings.set_log_level(idx); });
-
+    const combos = add_rows(group, make_combo_row, [
+        ['fl_combo', 'Focus Cursor Position', 'Target anchor when warping pointer to the active window',
+            focus_positions, settings.mouse_cursor_focus_location(),
+            (idx) => { if (idx >= 0) settings.set_mouse_cursor_focus_location(idx); }],
+        ['ll_combo', 'Diagnostic Log Level', 'Verbosity for journalctl / GNOME Shell logs',
+            Object.keys(LOG_LEVELS), settings.log_level(), (idx) => { if (idx >= 0) settings.set_log_level(idx); }],
+    ]);
     const reset_row = new Adw.ActionRow({
         title: 'Reset to Kelp Defaults (border=2, space=6)',
         subtitle: 'Restore v2.2.0 default tiling mode, 2px Coral Red border, 6px gaps, and behavior settings',
@@ -78,43 +96,32 @@ function build_focus_group(settings) {
     reset_btn.connect('clicked', () => settings.reset_defaults());
     reset_row.add_suffix(reset_btn);
     reset_row.activatable_widget = reset_btn;
-    for (const r of [ffm_row, mcf_row, fl_row, ll_row, reset_row]) group.add(r);
-    return { group, ffm_sw, mcf_sw, fl_combo, ll_combo };
+    group.add(reset_row);
+    return { group, ...sws, ...combos };
 }
 
 function build_tiling_page(ext_settings, settings, signals) {
     const page = new Adw.PreferencesPage({ title: 'Tiling & Modes', icon_name: 'view-grid-symbolic' });
-    const mode = build_mode_group(settings);
+    const mode = build_mode_group(settings), focus = build_focus_group(settings);
     page.add(mode.group);
-    const focus = build_focus_group(settings);
     page.add(focus.group);
-    const { mode_ids, mode_combo, tile_sw, sc_sw, sg_sw, sn_sw, st_sw, sk_sw, mw_spin } = mode;
-    const { ffm_sw, mcf_sw, fl_combo, ll_combo } = focus;
-
     const sync_tiling = () => {
-        const next_idx = Math.max(0, mode_ids.indexOf(settings.tiling_mode()));
-        if (mode_combo.selected !== next_idx) mode_combo.selected = next_idx;
-        if (tile_sw.active !== settings.tile_by_default()) tile_sw.active = settings.tile_by_default();
-        if (sc_sw.active !== settings.enable_shortcuts()) sc_sw.active = settings.enable_shortcuts();
-        if (sg_sw.active !== settings.smart_gaps()) sg_sw.active = settings.smart_gaps();
-        if (sn_sw.active !== settings.snap_to_grid()) sn_sw.active = settings.snap_to_grid();
-        if (st_sw.active !== settings.stacking_with_mouse()) st_sw.active = settings.stacking_with_mouse();
-        if (sk_sw.active !== settings.show_skip_taskbar()) sk_sw.active = settings.show_skip_taskbar();
-        if (mw_spin.get_value_as_int() !== settings.max_window_width()) mw_spin.set_value(settings.max_window_width());
-        if (ffm_sw.active !== settings.focus_follows_mouse()) ffm_sw.active = settings.focus_follows_mouse();
-        if (mcf_sw.active !== settings.mouse_cursor_follow()) mcf_sw.active = settings.mouse_cursor_follow();
-        const loc = settings.mouse_cursor_focus_location();
-        if (fl_combo.selected !== loc) fl_combo.selected = loc;
-        if (ll_combo.selected !== settings.log_level()) ll_combo.selected = settings.log_level();
+        for (const [sw, get] of [
+            [mode.tile_sw, () => settings.tile_by_default()], [mode.sc_sw, () => settings.enable_shortcuts()],
+            [mode.sg_sw, () => settings.smart_gaps()], [mode.sn_sw, () => settings.snap_to_grid()],
+            [mode.st_sw, () => settings.stacking_with_mouse()], [mode.sk_sw, () => settings.show_skip_taskbar()],
+            [focus.ffm_sw, () => settings.focus_follows_mouse()], [focus.mcf_sw, () => settings.mouse_cursor_follow()],
+        ]) if (sw.active !== get()) sw.active = get();
+        for (const [cb, get] of [
+            [mode.mode_combo, () => Math.max(0, mode.mode_ids.indexOf(settings.tiling_mode()))],
+            [focus.fl_combo, () => settings.mouse_cursor_focus_location()], [focus.ll_combo, () => settings.log_level()],
+        ]) if (cb.selected !== get()) cb.selected = get();
+        const mw = settings.max_window_width();
+        if (mode.mw_spin.get_value_as_int() !== mw) mode.mw_spin.set_value(mw);
     };
-    const t_keys = [
-        'tiling-mode', 'tile-by-default', 'enable-shortcuts', 'smart-gaps', 'snap-to-grid', 'stacking-with-mouse',
-        'show-skip-taskbar', 'max-window-width', 'mouse-cursor-follow',
-        'mouse-cursor-focus-location', 'log-level'];
-    for (const k of t_keys) {
-        if (ext_settings.settings_schema?.has_key(k)) signals.push([ext_settings,
-            ext_settings.connect(`changed::${k}`, sync_tiling)]);
-    }
+    bind_sync(ext_settings, ['tiling-mode', 'tile-by-default', 'enable-shortcuts', 'smart-gaps',
+        'snap-to-grid', 'stacking-with-mouse', 'show-skip-taskbar', 'max-window-width',
+        'mouse-cursor-follow', 'mouse-cursor-focus-location', 'log-level'], sync_tiling, signals);
     return page;
 }
 
@@ -123,15 +130,7 @@ function match_preset(color) {
     return BORDER_PRESETS.findIndex(([, c]) => format_rgba(parse_rgba(c)) === color);
 }
 
-function build_border_group(settings) {
-    const group = new Adw.PreferencesGroup({
-        title: 'Active Window Border &amp; Color Presets',
-        description: 'Customize the focus border ring and 1-click color presets',
-    });
-    const [hint_row, hint_sw] = make_switch_row('Show Active Window Border',
-        'Draw a high-contrast border around the focused window', settings.active_hint(), (v) => settings.set_active_hint(v));
-    group.add(hint_row);
-
+function build_color_rows(group, settings) {
     const color_row = new Adw.ActionRow({
         title: 'Active Border Color', subtitle: 'Pick a custom RGBA color or select a color preset below',
     });
@@ -140,112 +139,96 @@ function build_border_group(settings) {
     const color_btn = new Gtk.ColorDialogButton({
         dialog: new Gtk.ColorDialog({ with_alpha: true }), rgba, valign: Gtk.Align.CENTER,
     });
-    color_row.add_suffix(color_btn); color_row.activatable_widget = color_btn; group.add(color_row);
-
-    const sync_row = new Adw.ActionRow({
-        title: 'Sync Color Across Suite',
-        subtitle: 'Apply this accent color to all installed Studio 2201 extensions (Coral, Kelp, Reef, Seabed, Shoal)',
-    });
+    color_row.add_suffix(color_btn);
+    color_row.activatable_widget = color_btn;
+    group.add(color_row);
+    const sync_row = new Adw.ActionRow({ title: 'Sync Color Across Suite',
+        subtitle: 'Apply this accent color to all installed Studio 2201 extensions (Coral, Kelp, Reef, Seabed, Shoal)' });
     const sync_btn = new Gtk.Button({ label: 'Sync Suite Color', valign: Gtk.Align.CENTER, css_classes: ['pill'] });
     color_btn.connect('notify::rgba', () => {
         const picked = color_btn.get_rgba();
         if (picked) settings.set_hint_color_rgba(picked.to_string());
         sync_btn.set_label('Sync Suite Color');
     });
-
     const preset_labels = [...BORDER_PRESETS.map(([label]) => label), 'Custom Color'];
     const init_idx = match_preset(settings.hint_color_rgba());
     const [preset_row, preset_combo] = make_combo_row(
         'Quick Color Presets', 'One-click color presets for your active window border',
-        preset_labels, init_idx >= 0 ? init_idx : BORDER_PRESETS.length,
-        (idx) => {
-            if (idx >= 0 && idx < BORDER_PRESETS.length) {
-                const css_color = BORDER_PRESETS[idx][1], next_rgba = new Gdk.RGBA();
-                settings.set_hint_color_rgba(css_color);
-                if (next_rgba.parse(css_color)) color_btn.set_rgba(next_rgba);
-                sync_btn.set_label('Sync Suite Color');
-            }
-        },
-    );
+        preset_labels, init_idx >= 0 ? init_idx : BORDER_PRESETS.length, (idx) => {
+            if (idx < 0 || idx >= BORDER_PRESETS.length) return;
+            const css_color = BORDER_PRESETS[idx][1], next_rgba = new Gdk.RGBA();
+            settings.set_hint_color_rgba(css_color);
+            if (next_rgba.parse(css_color)) color_btn.set_rgba(next_rgba);
+            sync_btn.set_label('Sync Suite Color');
+        });
     group.add(preset_row);
-
     sync_btn.connect('clicked', () => sync_btn.set_label(`Synced (${sync_color_across_suite(settings.hint_color_rgba())})`));
-    sync_row.add_suffix(sync_btn); sync_row.activatable_widget = sync_btn; group.add(sync_row);
-
-    const [size_row, size_spin] = make_spin_row('Border Width (px)',
-        'Thickness of the active focus border (1–16 px)',
-            settings.active_hint_size(), 1, 16, 1, (v) => settings.set_active_hint_size(v));
-    const [rad_row, rad_spin] = make_spin_row('Border Corner Radius (px)',
-        'Corner rounding of the active border (0–32 px)', settings.active_hint_border_radius(), 0, 32, 1,
-        (v) => settings.set_active_hint_border_radius(v));
-    group.add(size_row);
-    group.add(rad_row);
-    return { group, hint_sw, size_spin, rad_spin, color_btn, preset_combo };
+    sync_row.add_suffix(sync_btn);
+    sync_row.activatable_widget = sync_btn;
+    group.add(sync_row);
+    return { color_btn, preset_combo };
 }
 
-function build_gap_group(settings) {
-    const group = new Adw.PreferencesGroup({
-        title: 'Workspace Gaps',
-        description: 'Configure inner and outer tiling gaps on each workspace',
-    });
-    const [in_row, in_spin] = make_spin_row('Inner Gap (px)',
-        'Gap between adjacent tiled windows (0–64 px)', settings.gap_inner(), 0, 64, 2, (v) => settings.set_gap_inner(v));
-    const [out_row, out_spin] = make_spin_row('Outer Gap (px)',
-        'Gap around the monitor work-area edges (0–64 px)', settings.gap_outer(), 0, 64, 2, (v) => settings.set_gap_outer(v));
-    group.add(in_row);
-    group.add(out_row);
-    return { group, in_spin, out_spin };
+function build_border_group(settings) {
+    const group = new Adw.PreferencesGroup({ title: 'Active Window Border &amp; Color Presets',
+        description: 'Customize the focus border ring and 1-click color presets' });
+    const [hint_row, hint_sw] = make_switch_row('Show Active Window Border',
+        'Draw a high-contrast border around the focused window', settings.active_hint(), (v) => settings.set_active_hint(v));
+    group.add(hint_row);
+    const { color_btn, preset_combo } = build_color_rows(group, settings);
+    const spins = add_rows(group, make_spin_row, [
+        ['size_spin', 'Border Width (px)', 'Thickness of the active focus border (1–16 px)',
+            settings.active_hint_size(), 1, 16, 1, (v) => settings.set_active_hint_size(v)],
+        ['rad_spin', 'Border Corner Radius (px)', 'Corner rounding of the active border (0–32 px)',
+            settings.active_hint_border_radius(), 0, 32, 1, (v) => settings.set_active_hint_border_radius(v)],
+    ]);
+    return { group, hint_sw, ...spins, color_btn, preset_combo };
 }
 
 function build_appearance_page(ext_settings, settings, signals) {
     const page = new Adw.PreferencesPage({ title: 'Appearance & Borders', icon_name: 'applications-graphics-symbolic' });
-    const border = build_border_group(settings);
+    const border = build_border_group(settings), gap_group = new Adw.PreferencesGroup({
+        title: 'Workspace Gaps', description: 'Configure inner and outer tiling gaps on each workspace' });
+    const gaps = add_rows(gap_group, make_spin_row, [
+        ['in_spin', 'Inner Gap (px)', 'Gap between adjacent tiled windows (0–64 px)',
+            settings.gap_inner(), 0, 64, 2, (v) => settings.set_gap_inner(v)],
+        ['out_spin', 'Outer Gap (px)', 'Gap around the monitor work-area edges (0–64 px)',
+            settings.gap_outer(), 0, 64, 2, (v) => settings.set_gap_outer(v)],
+    ]);
     page.add(border.group);
-    const gap = build_gap_group(settings);
-    page.add(gap.group);
-    const { hint_sw, size_spin, rad_spin, color_btn, preset_combo } = border;
-    const { in_spin, out_spin } = gap;
-
+    page.add(gap_group);
     const sync_ui = () => {
-        if (hint_sw.active !== settings.active_hint()) hint_sw.active = settings.active_hint();
-        if (size_spin.get_value_as_int() !== settings.active_hint_size()) size_spin.set_value(settings.active_hint_size());
-        if (rad_spin.get_value_as_int() !== settings.active_hint_border_radius()) {
-            rad_spin.set_value(settings.active_hint_border_radius());
+        if (border.hint_sw.active !== settings.active_hint()) border.hint_sw.active = settings.active_hint();
+        for (const [sp, get] of [[border.size_spin, () => settings.active_hint_size()],
+            [border.rad_spin, () => settings.active_hint_border_radius()],
+            [gaps.in_spin, () => settings.gap_inner()], [gaps.out_spin, () => settings.gap_outer()]]) {
+            if (sp.get_value_as_int() !== get()) sp.set_value(get());
         }
-        if (in_spin.get_value_as_int() !== settings.gap_inner()) in_spin.set_value(settings.gap_inner());
-        if (out_spin.get_value_as_int() !== settings.gap_outer()) out_spin.set_value(settings.gap_outer());
-        const next_color = settings.hint_color_rgba();
-        const next_rgba = new Gdk.RGBA();
-        if (next_rgba.parse(next_color) && !color_btn.get_rgba().equal(next_rgba)) color_btn.set_rgba(next_rgba);
-        const next_idx = match_preset(next_color);
-        const target_idx = next_idx >= 0 ? next_idx : BORDER_PRESETS.length;
-        if (preset_combo.selected !== target_idx) preset_combo.selected = target_idx;
+        const next_color = settings.hint_color_rgba(), next_rgba = new Gdk.RGBA();
+        if (next_rgba.parse(next_color) && !border.color_btn.get_rgba().equal(next_rgba)) border.color_btn.set_rgba(next_rgba);
+        const next_idx = match_preset(next_color), target_idx = next_idx >= 0 ? next_idx : BORDER_PRESETS.length;
+        if (border.preset_combo.selected !== target_idx) border.preset_combo.selected = target_idx;
     };
-    for (const k of ['active-hint',
-        'active-hint-size', 'active-hint-border-radius', 'gap-inner', 'gap-outer', 'hint-color-rgba']) {
-        if (ext_settings.settings_schema?.has_key(k)) signals.push([ext_settings,
-            ext_settings.connect(`changed::${k}`, sync_ui)]);
-    }
+    bind_sync(ext_settings, ['active-hint', 'active-hint-size', 'active-hint-border-radius',
+        'gap-inner', 'gap-outer', 'hint-color-rgba'], sync_ui, signals);
     return page;
 }
 
 export default class KelpPreferences extends ExtensionPreferences {
     fillPreferencesWindow(window) {
-        const ext_settings = this.getSettings();
-        const settings = new ExtensionSettings(ext_settings);
-        const signals = [];
-
+        const ext_settings = this.getSettings(), settings = new ExtensionSettings(ext_settings), signals = [];
         window.set_default_size(760, 680);
-        window.add(build_tiling_page(ext_settings, settings, signals));
-        window.add(build_appearance_page(ext_settings, settings, signals));
-        window.add(build_shortcuts_page());
-        window.add(build_about_page(this.metadata?.['version-name']));
-
+        for (const page of [build_tiling_page(ext_settings, settings, signals),
+            build_appearance_page(ext_settings, settings, signals),
+            build_shortcuts_page(), build_about_page(this.metadata?.['version-name'])]) window.add(page);
         const cleanup = () => {
             for (const [obj, sig] of signals) obj.disconnect(sig);
             signals.length = 0;
         };
-        window.connect('close-request', () => { cleanup(); return false; });
+        window.connect('close-request', () => {
+            cleanup();
+            return false;
+        });
         window.connect('destroy', cleanup);
     }
 }

@@ -14,6 +14,13 @@ export const Side = Object.freeze({
     CENTER: 4,
 });
 
+export const Direction = Object.freeze({
+    Left: 0,
+    Up: 1,
+    Right: 2,
+    Down: 3,
+});
+
 export function round_increment(value, increment) {
     return Math.round(value / increment) * increment;
 }
@@ -105,10 +112,6 @@ export class Rectangle {
         );
     }
 
-    fmt() {
-        return `Rect(${[this.x, this.y, this.width, this.height]})`;
-    }
-
     intersects(other) {
         return (
             this.x < other.x + other.width &&
@@ -163,12 +166,9 @@ export function nearest_side(ext, origin, rect) {
     const center_d = distance(origin, point_at(rect, Side.CENTER));
 
     let nearest = left_d < right_d ? [left_d, Side.LEFT] : [right_d, Side.RIGHT];
-    if (top_d < nearest[0])
-        nearest = [top_d, Side.TOP];
-    if (bottom_d < nearest[0])
-        nearest = [bottom_d, Side.BOTTOM];
-    if (ext.settings.stacking_with_mouse() && center_d < nearest[0])
-        nearest = [center_d, Side.CENTER];
+    if (top_d < nearest[0]) nearest = [top_d, Side.TOP];
+    if (bottom_d < nearest[0]) nearest = [bottom_d, Side.BOTTOM];
+    if (ext.settings.stacking_with_mouse() && center_d < nearest[0]) nearest = [center_d, Side.CENTER];
     return nearest;
 }
 
@@ -177,6 +177,6 @@ export function shortest_side(origin, rect) {
         distance(origin, point_at(rect, Side.LEFT)),
         distance(origin, point_at(rect, Side.TOP)),
         distance(origin, point_at(rect, Side.RIGHT)),
-        distance(origin, point_at(rect, Side.BOTTOM))
+        distance(origin, point_at(rect, Side.BOTTOM)),
     );
 }

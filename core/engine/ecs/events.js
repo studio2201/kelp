@@ -15,11 +15,6 @@ export function Err(value) {
 }
 
 export const GlobalEvent = Object.freeze({
-    GtkShellChanged: 0,
-    GtkThemeChanged: 1,
-    MonitorsChanged: 2,
-    OverviewShown: 3,
-    OverviewHidden: 4,
     Callback: 5,
     WindowCreate: 6,
 });
@@ -27,7 +22,6 @@ export const GlobalEvent = Object.freeze({
 export const ExtEvent = Object.freeze({
     Callback: (callback, name) => ({ tag: 1, kind: GlobalEvent.Callback, callback, name }),
     WindowCreate: (window) => ({ tag: 3, kind: GlobalEvent.WindowCreate, window }),
-    Global: (event) => ({ tag: 4, kind: event, event }),
 });
 
 export const LOG_LEVELS = Object.freeze({
@@ -42,9 +36,6 @@ export const LOG_LEVELS = Object.freeze({
 // Defaults to `ERROR` until configured by GSettings.
 let current_log_level = LOG_LEVELS.ERROR;
 
-/**
- * Sets the active runtime log severity threshold (`LOG_LEVELS.OFF` .. `LOG_LEVELS.DEBUG`).
- */
 export function set_log_level(level) {
     if (typeof level === 'number' && level >= LOG_LEVELS.OFF && level <= LOG_LEVELS.DEBUG) {
         current_log_level = level;
@@ -79,22 +70,19 @@ export class GLibExecutor {
     wake(system, event) {
         if (this.#stopped) return;
         this.#events.push([system, event]);
-        if (this.#event_loop !== null)
-            return;
+        if (this.#event_loop !== null) return;
         this.#event_loop = GLib.idle_add(GLib.PRIORITY_HIGH_IDLE, () => {
             let processed = 0;
             while (this.#events.length > 0 && processed < MAX_EVENTS_PER_TICK) {
                 const pair = this.#events.shift();
                 processed += 1;
                 try {
-                    if (pair && pair[1])
-                        pair[0].run(pair[1]);
+                    if (pair && pair[1]) pair[0].run(pair[1]);
                 } catch (e) {
                     error(`GLibExecutor task failed: ${e}`);
                 }
             }
-            if (this.#event_loop !== null && this.#events.length > 0)
-                return GLib.SOURCE_CONTINUE;
+            if (this.#event_loop !== null && this.#events.length > 0) return GLib.SOURCE_CONTINUE;
             this.#event_loop = null;
             return GLib.SOURCE_REMOVE;
         });

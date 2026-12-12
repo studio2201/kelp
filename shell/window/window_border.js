@@ -19,6 +19,29 @@ function hint_offset(ext) {
     return ext.settings.active_hint_size() * scale;
 }
 
+function make_hint_bin() {
+    return new St.Bin({
+        style_class: 'kelp-active-hint kelp-border-normal',
+        reactive: false,
+        can_focus: false,
+    });
+}
+
+function apply_hint_frame(border, ext, rect) {
+    border.style = hint_style(ext);
+    const frame = hint_frame_rect(rect, hint_offset(ext));
+    border.set_position(frame.x, frame.y);
+    border.set_size(frame.width, frame.height);
+    border.show();
+}
+
+function destroy_hint_bin(border) {
+    if (!border) return null;
+    if (border.get_parent?.()) Main.layoutManager.removeChrome(border);
+    border.destroy();
+    return null;
+}
+
 export function focused_dialog_panel() {
     const focus = global.stage?.get_key_focus?.();
     if (!focus) return null;
@@ -59,17 +82,11 @@ export class WindowBorder {
     }
 
     hide() {
-        if (this.border) {
-            this.border.hide();
-        }
+        if (this.border) this.border.hide();
     }
 
     show(ext) {
-        if (!window_hint_visible(this.win, ext)) {
-            this.hide();
-            return;
-        }
-        if (dialog_has_focus()) {
+        if (!window_hint_visible(this.win, ext) || dialog_has_focus()) {
             this.hide();
             return;
         }
@@ -93,36 +110,17 @@ export class WindowBorder {
             this.hide();
             return;
         }
-        if (!this.border) {
-            this.border = new St.Bin({
-                style_class: 'kelp-active-hint kelp-border-normal',
-                reactive: false,
-                can_focus: false,
-            });
-        }
-        if (global.window_group && !this.border.get_parent()) {
-            global.window_group.add_child(this.border);
-        }
-
-        this.border.style = hint_style(ext);
-        const rect = this.win.target_rect ?? this.win.rect();
-        const frame = hint_frame_rect(rect, hint_offset(ext));
-        this.border.set_position(frame.x, frame.y);
-        this.border.set_size(frame.width, frame.height);
-
+        if (!this.border) this.border = make_hint_bin();
         const group = global.window_group;
+        if (group && !this.border.get_parent()) group.add_child(this.border);
+        apply_hint_frame(this.border, ext, this.win.target_rect ?? this.win.rect());
         if (group && this.border.get_parent() === group && actor.get_parent() === group) {
             group.set_child_above_sibling(this.border, actor);
         }
-        this.border.show();
     }
 
     destroy() {
-        if (this.border) {
-            if (this.border.get_parent?.()) Main.layoutManager.removeChrome(this.border);
-            this.border.destroy();
-            this.border = null;
-        }
+        this.border = destroy_hint_bin(this.border);
     }
 }
 
@@ -133,9 +131,7 @@ export class DialogHint {
     }
 
     hide() {
-        if (this.border) {
-            this.border.hide();
-        }
+        if (this.border) this.border.hide();
     }
 
     show(rect) {
@@ -144,11 +140,7 @@ export class DialogHint {
             return;
         }
         if (!this.border) {
-            this.border = new St.Bin({
-                style_class: 'kelp-active-hint kelp-border-normal',
-                reactive: false,
-                can_focus: false,
-            });
+            this.border = make_hint_bin();
             // A border in global.window_group would sit below the modal dialog
             // group and never be seen; addTopChrome paints above every window.
             // GNOME 51's chrome API accepts trackFullscreen and affectsStruts
@@ -160,19 +152,11 @@ export class DialogHint {
                 trackFullscreen: false,
             });
         }
-        this.border.style = hint_style(this.ext);
-        const frame = hint_frame_rect(rect, hint_offset(this.ext));
-        this.border.set_position(frame.x, frame.y);
-        this.border.set_size(frame.width, frame.height);
-        this.border.show();
+        apply_hint_frame(this.border, this.ext, rect);
     }
 
     destroy() {
-        if (this.border) {
-            if (this.border.get_parent?.()) Main.layoutManager.removeChrome(this.border);
-            this.border.destroy();
-            this.border = null;
-        }
+        this.border = destroy_hint_bin(this.border);
     }
 }
 

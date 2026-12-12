@@ -22,19 +22,19 @@ export class FocusSelector {
     }
 
     down(ext, window) {
-        return this.select(ext, window_down, window);
+        return this.select(ext, (f, ws) => select_direction(f, ws, (r, fr) => r.y > fr.y, Geom.downward_distance), window);
     }
 
     left(ext, window) {
-        return this.select(ext, window_left, window);
+        return this.select(ext, (f, ws) => select_direction(f, ws, (r, fr) => r.x < fr.x, Geom.leftward_distance), window);
     }
 
     right(ext, window) {
-        return this.select(ext, window_right, window);
+        return this.select(ext, (f, ws) => select_direction(f, ws, (r, fr) => r.x > fr.x, Geom.rightward_distance), window);
     }
 
     up(ext, window) {
-        return this.select(ext, window_up, window);
+        return this.select(ext, (f, ws) => select_direction(f, ws, (r, fr) => r.y < fr.y, Geom.upward_distance), window);
     }
 }
 
@@ -51,60 +51,11 @@ function select_nearest(windows_fn, focused, window_list) {
     return array.length > 0 ? array[0] : null;
 }
 
-function window_down(focused, windows) {
+function select_direction(focused, windows, pred, dist) {
+    const fr = focused.meta.get_frame_rect();
     return windows
-        .filter(
-            (win) =>
-                is_visible_candidate(win) &&
-                win.meta.get_frame_rect().y > focused.meta.get_frame_rect().y
-        )
-        .sort(
-            (a, b) =>
-                Geom.downward_distance(a.meta, focused.meta) -
-                Geom.downward_distance(b.meta, focused.meta)
-        );
-}
-
-function window_left(focused, windows) {
-    return windows
-        .filter(
-            (win) =>
-                is_visible_candidate(win) &&
-                win.meta.get_frame_rect().x < focused.meta.get_frame_rect().x
-        )
-        .sort(
-            (a, b) =>
-                Geom.leftward_distance(a.meta, focused.meta) -
-                Geom.leftward_distance(b.meta, focused.meta)
-        );
-}
-
-function window_right(focused, windows) {
-    return windows
-        .filter(
-            (win) =>
-                is_visible_candidate(win) &&
-                win.meta.get_frame_rect().x > focused.meta.get_frame_rect().x
-        )
-        .sort(
-            (a, b) =>
-                Geom.rightward_distance(a.meta, focused.meta) -
-                Geom.rightward_distance(b.meta, focused.meta)
-        );
-}
-
-function window_up(focused, windows) {
-    return windows
-        .filter(
-            (win) =>
-                is_visible_candidate(win) &&
-                win.meta.get_frame_rect().y < focused.meta.get_frame_rect().y
-        )
-        .sort(
-            (a, b) =>
-                Geom.upward_distance(a.meta, focused.meta) -
-                Geom.upward_distance(b.meta, focused.meta)
-        );
+        .filter((win) => is_visible_candidate(win) && pred(win.meta.get_frame_rect(), fr))
+        .sort((a, b) => dist(a.meta, focused.meta) - dist(b.meta, focused.meta));
 }
 
 export const Movement = Object.freeze({
@@ -125,29 +76,19 @@ function calculate(from, change) {
     const ypos = from.y === change.y;
     if (xpos && ypos) {
         if (from.width === change.width) {
-            if (from.height === change.height) {
-                return Movement.NONE;
-            }
-            if (from.height < change.height) {
-                return Movement.GROW | Movement.DOWN;
-            }
+            if (from.height === change.height) return Movement.NONE;
+            if (from.height < change.height) return Movement.GROW | Movement.DOWN;
             return Movement.SHRINK | Movement.UP;
         }
-        if (from.width < change.width) {
-            return Movement.GROW | Movement.RIGHT;
-        }
+        if (from.width < change.width) return Movement.GROW | Movement.RIGHT;
         return Movement.SHRINK | Movement.LEFT;
     }
     if (xpos) {
-        if (from.height < change.height) {
-            return Movement.GROW | Movement.UP;
-        }
+        if (from.height < change.height) return Movement.GROW | Movement.UP;
         return Movement.SHRINK | Movement.DOWN;
     }
     if (ypos) {
-        if (from.width < change.width) {
-            return Movement.GROW | Movement.LEFT;
-        }
+        if (from.width < change.width) return Movement.GROW | Movement.LEFT;
         return Movement.SHRINK | Movement.RIGHT;
     }
     return Movement.MOVED;
@@ -174,12 +115,6 @@ export function is_resize_op(op) {
 
 export function is_move_op(op) {
     return !is_resize_op(op);
-}
-
-function current_monitor() {
-    return Geom.Rectangle.from_meta(
-        global.display.get_monitor_geometry(global.display.get_current_monitor())
-    );
 }
 
 export function cursor_rect() {

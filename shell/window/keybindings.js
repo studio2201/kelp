@@ -1,14 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// WM keybinding manager registering and removing GNOME Shell shortcuts, plus the tiling-mode switch.
+// WM keybinding manager registering, removing, and suppressing stock GNOME Shell shortcuts.
 
 import Gio from 'gi://Gio';
 import Meta from 'gi://Meta';
 import Shell from 'gi://Shell';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
-import { TILING_MODES } from '../../shell/ui/settings/gsettings.js';
-import { cascade_otter_windows, is_on_active_workspace, ordered_tilable_windows } from '../../core/engine/tilers.js';
 import * as log from '../../core/engine/ecs/events.js';
-import { set_edge_tiling } from '../../shell/window/controller_display.js';
+import { focus_direction, move_window_to_monitor, move_window_to_workspace } from './controller_workspace.js';
 
 const WM_SCHEMA = 'org.gnome.desktop.wm.keybindings';
 // Mutter keeps exactly one binding per (keycode, modifier) and re-indexes the
@@ -38,8 +36,13 @@ const CLAIMED = Object.freeze({
 });
 const SNAPSHOT_KEY = 'wm-overrides';
 
-function norm_accel(s) { return String(s).replace(/<(?:Primary|Ctrl)>/gi, '<Control>'); }
-function same_accels(a, b) { return a.length === b.length && a.every((v, i) => v === b[i]); }
+function norm_accel(s) {
+    return String(s).replace(/<(?:Primary|Ctrl)>/gi, '<Control>');
+}
+
+function same_accels(a, b) {
+    return a.length === b.length && a.every((v, i) => v === b[i]);
+}
 
 // The snapshot used to be a flat map of the org.gnome.desktop.wm.keybindings
 // keys; it is nested by schema now.
@@ -59,7 +62,7 @@ function normalize_snapshot(raw) {
 // The stock accelerators are Mutter builtins: they cannot be removed through
 // Main.wm.removeKeybinding and there is no priority to outrank them with. The
 // only way to take one away from Mutter is to clear it in the GSettings key.
-export class WmOverrides {
+class WmOverrides {
     constructor(settings) {
         this.settings = settings;
         this.schemas = new Map();
@@ -143,26 +146,31 @@ export class Keybindings {
         this.wm = new WmOverrides(ext.settings.ext);
         this.global = { 'tile-enter': () => ext.tiler.enter(ext) };
         this.window_focus = {
-            'focus-left': () => ext.focus_left(), 'focus-down': () => ext.focus_down(),
-            'focus-up': () => ext.focus_up(), 'focus-right': () => ext.focus_right(),
+            'focus-left': () => focus_direction(ext, 'left'),
+            'focus-down': () => focus_direction(ext, 'down'),
+            'focus-up': () => focus_direction(ext, 'up'),
+            'focus-right': () => focus_direction(ext, 'right'),
             'tile-orientation': () => {
                 const win = ext.focus_window();
                 if (win && ext.auto_tiler) {
-                    ext.auto_tiler.toggle_orientation(ext, win); ext.register_fn(() => win.activate(ext, true));
+                    ext.auto_tiler.toggle_orientation(ext, win);
+                    ext.register_fn(() => win.activate(ext, true));
                 }
             },
-            'toggle-floating': () => ext.toggle_floating(), 'toggle-tiling': () => ext.toggle_tiling(),
+            'toggle-floating': () => ext.auto_tiler?.toggle_floating(ext),
+            'toggle-tiling': () => ext.cycle_mode(),
             'toggle-stacking-global': () => ext.auto_tiler?.toggle_stacking(ext),
-            'tile-move-left-global': () => ext.move_global(0), 'tile-move-up-global': () => ext.move_global(1),
-            'tile-move-right-global': () => ext.move_global(2), 'tile-move-down-global': () => ext.move_global(3),
-            'kelp-monitor-left': () => ext.move_monitor(Meta.DisplayDirection.LEFT),
-            'kelp-monitor-right': () => ext.move_monitor(Meta.DisplayDirection.RIGHT),
-            'kelp-monitor-up': () => ext.move_monitor(Meta.DisplayDirection.UP),
-            'kelp-monitor-down': () => ext.move_monitor(Meta.DisplayDirection.DOWN),
-            'kelp-workspace-up': () => ext.move_workspace(Meta.MotionDirection.UP),
-            'kelp-workspace-down': () => ext.move_workspace(Meta.MotionDirection.DOWN),
+            'tile-move-left-global': () => ext.move_global(0),
+            'tile-move-up-global': () => ext.move_global(1),
+            'tile-move-right-global': () => ext.move_global(2),
+            'tile-move-down-global': () => ext.move_global(3),
+            'kelp-monitor-left': () => move_window_to_monitor(ext, Meta.DisplayDirection.LEFT),
+            'kelp-monitor-right': () => move_window_to_monitor(ext, Meta.DisplayDirection.RIGHT),
+            'kelp-monitor-up': () => move_window_to_monitor(ext, Meta.DisplayDirection.UP),
+            'kelp-monitor-down': () => move_window_to_monitor(ext, Meta.DisplayDirection.DOWN),
+            'kelp-workspace-up': () => move_window_to_workspace(ext, Meta.MotionDirection.UP),
+            'kelp-workspace-down': () => move_window_to_workspace(ext, Meta.MotionDirection.DOWN),
         };
-        this.window = this.window_focus;
     }
 
     sync(ext) {
@@ -170,10 +178,10 @@ export class Keybindings {
             // The stock accelerators go first, so ours own them outright.
             this.wm.apply();
             this.enable(this.global);
-            if (!ext.tiler?.window) this.enable(this.window);
+            if (!ext.tiler?.window) this.enable(this.window_focus);
         } else {
             this.disable(this.global);
-            this.disable(this.window);
+            this.disable(this.window_focus);
             this.wm.restore();
         }
         return this;
@@ -181,9 +189,7 @@ export class Keybindings {
 
     enable(keybindings) {
         for (const name of Object.keys(keybindings)) {
-            if (this.active_bindings.has(name)) {
-                Main.wm.removeKeybinding(name);
-            }
+            if (this.active_bindings.has(name)) Main.wm.removeKeybinding(name);
             Main.wm.addKeybinding(name, this.ext.settings.ext, Meta.KeyBindingFlags.NONE,
                 Shell.ActionMode.NORMAL, keybindings[name]);
             this.active_bindings.add(name);
@@ -203,52 +209,5 @@ export class Keybindings {
         // management mode swaps its own set in and out while kelp stays on.
         if (!keybindings) this.wm.restore();
         return this;
-    }
-}
-
-export function switch_mode(ext, mode) {
-    if (ext._switching_mode) return;
-    const target = TILING_MODES.includes(mode) ? mode : 'octopus';
-    const unchanged = ext.mode === target && Boolean(ext.auto_tiler) === (target !== 'otter');
-    if (unchanged) {
-        ext.indicator?.sync_mode(target);
-        return;
-    }
-    ext._switching_mode = true;
-    try {
-        const focused = ext.focus_window();
-        const ordered = ordered_tilable_windows(ext);
-        log.debug(`[kelp] switch ${ext.mode} -> ${target} order=${ordered.map((w) => w.entity).join('|')}`);
-        if (ext.mode === 'otter') {
-            for (const [, win] of ext.windows.iter()) win.floating_rect = win.rect();
-        }
-        ext._destroy_auto_tiler();
-        ext.mode = target;
-        ext.auto_tiler = ext._create_tiler_for_mode(target);
-        ext.settings.set_tiling_mode(target);
-        set_edge_tiling(ext, target === 'otter');
-        ext.indicator?.sync_mode(target);
-        ext.keybindings.sync(ext);
-        for (const [, win] of ext.windows.iter()) {
-            if (win.meta?.minimized) continue;
-            const actor = win.meta?.get_compositor_private?.();
-            actor?.[target === 'otter' || is_on_active_workspace(win, ext) ? 'show' : 'hide']?.();
-        }
-        if (ext.auto_tiler) {
-            for (const win of ordered) {
-                if (win.is_tilable(ext) && !win.meta?.minimized) ext.auto_tiler.auto_tile(ext, win, true);
-            }
-            ext.auto_tiler.retile_all(ext);
-            if (focused && !focused.meta?.minimized && ext.auto_tiler.is_seahorse) {
-                ext.auto_tiler.on_focused(ext, focused);
-            }
-        } else {
-            cascade_otter_windows(ext, focused);
-        }
-        const focusable = focused && !focused.meta?.minimized && is_on_active_workspace(focused, ext);
-        if (focusable) ext.register_fn(() => focused.activate(ext, false));
-        ext.show_border_on_focused();
-    } finally {
-        ext._switching_mode = false;
     }
 }

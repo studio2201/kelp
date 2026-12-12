@@ -1,12 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Workspace indexing, active/tab-list window queries, and directional focus helpers for `Ext`.
+// Workspace indexing, directional focus, monitor/workspace moves, and tiling-mode switching.
 
 import Meta from 'gi://Meta';
 import * as Ecs from '../../core/engine/ecs/world.js';
 import { cursor_rect } from '../../core/engine/geom/focus.js';
 import * as log from '../../core/engine/ecs/events.js';
-import { focus_in_strip } from '../../core/engine/seahorse/seahorse_tiler.js';
+import { focus_in_strip, move_in_strip } from '../../core/engine/seahorse/seahorse_tiler.js';
 import { NodeKind } from '../../core/engine/octopus/node.js';
+import { TILING_MODES } from '../ui/settings/gsettings.js';
+import {
+    cascade_otter_windows, is_on_active_workspace, ordered_tilable_windows, snap_otter_window,
+} from '../../core/engine/tilers.js';
+import { set_edge_tiling } from './controller_display.js';
 
 export function active_workspace() {
     const wsm = global.workspace_manager;
@@ -14,19 +19,14 @@ export function active_workspace() {
 }
 
 export function should_ignore_workspace(ext, monitor) {
-    return (
-        ext.settings.workspaces_only_on_primary() &&
-        monitor !== global.display.get_primary_monitor()
-    );
+    return ext.settings.workspaces_only_on_primary() && monitor !== global.display.get_primary_monitor();
 }
 
 export function workspace_id(ext, window = null) {
     const id = window
         ? [window.meta.get_monitor(), window.workspace_id()]
         : [ext.active_monitor(), active_workspace()];
-    if (should_ignore_workspace(ext, id[0])) {
-        id[1] = 0;
-    }
+    if (should_ignore_workspace(ext, id[0])) id[1] = 0;
     id[0] = Math.max(0, id[0]);
     id[1] = Math.max(0, id[1]);
     return id;
@@ -35,27 +35,17 @@ export function workspace_id(ext, window = null) {
 export function previously_focused(ext, active) {
     for (const idx of [1, 0]) {
         const prev = ext.prev_focused[idx];
-        if (prev && !Ecs.entity_eq(active.entity, prev)) {
-            return prev;
-        }
+        if (prev && !Ecs.entity_eq(active.entity, prev)) return prev;
     }
     return null;
 }
 
 export function cursor_status() {
-    const cursor = cursor_rect();
-    const n_monitors = global.display ? global.display.get_n_monitors() : 0;
+    const cursor = cursor_rect(), n_monitors = global.display ? global.display.get_n_monitors() : 0;
     for (let i = 0; i < n_monitors; i += 1) {
         const geom = global.display.get_monitor_geometry(i);
-        if (
-            geom &&
-            cursor.x >= geom.x &&
-            cursor.x < geom.x + geom.width &&
-            cursor.y >= geom.y &&
-            cursor.y < geom.y + geom.height
-        ) {
-            return [cursor, i];
-        }
+        if (geom && cursor.x >= geom.x && cursor.x < geom.x + geom.width &&
+            cursor.y >= geom.y && cursor.y < geom.y + geom.height) return [cursor, i];
     }
     return [cursor, global.display ? global.display.get_current_monitor() : 0];
 }
@@ -63,11 +53,7 @@ export function cursor_status() {
 export function* windows_at_pointer(ext, cursor, monitor, workspace) {
     for (const entity of ext.monitors.find((m) => m[0] === monitor && m[1] === workspace)) {
         const win = ext.windows.with(entity, (w) => {
-            if (
-                w.stack_Previously_hidden ||
-                w.meta.minimized ||
-                w.meta.get_compositor_private()?.visible === false
-            ) {
+            if (w.stack_Previously_hidden || w.meta.minimized || w.meta.get_compositor_private()?.visible === false) {
                 return null;
             }
             return w.is_tilable(ext) && w.rect().contains(cursor) ? w : null;
@@ -79,79 +65,38 @@ export function* windows_at_pointer(ext, cursor, monitor, workspace) {
 export function active_window_list(ext) {
     const ws = global.workspace_manager.get_active_workspace();
     if (!ws) return [];
-    return ext.tab_list(Meta.TabList.NORMAL_ALL, ws);
-}
-
-export function tab_list(ext, soort, workspace) {
-    const windows = global.display.get_tab_list(soort, workspace);
     const matched = [];
-    for (const win of windows) {
+    for (const win of global.display.get_tab_list(Meta.TabList.NORMAL_ALL, ws)) {
         const sw = ext.get_window(win);
         if (sw) matched.push(sw);
     }
     return matched;
 }
 
-export function focus_left(ext) {
-    log.debug(`[kelp] focus left seahorse=${Boolean(ext.auto_tiler?.is_seahorse)}`);
-    if (ext.auto_tiler?.is_seahorse) { focus_in_strip(ext, 'left'); return; }
+export function focus_direction(ext, dir) {
+    log.debug(`[kelp] focus ${dir} seahorse=${Boolean(ext.auto_tiler?.is_seahorse)}`);
+    if (ext.auto_tiler?.is_seahorse) {
+        focus_in_strip(ext, dir);
+        return;
+    }
     const win = ext.focus_window();
-    if (win && win.stack !== null && ext.auto_tiler) {
+    if ((dir === 'left' || dir === 'right') && win && win.stack !== null && ext.auto_tiler) {
         const stack = ext.auto_tiler.forest.stacks.get(win.stack);
-        if (stack && stack.active_id > 0) {
-            const prev = stack.tabs[stack.active_id - 1];
-            if (prev) {
-                stack.activate(prev.entity);
-                const target = ext.windows.get(prev.entity);
-                if (target) {
-                    target.activate(ext, true);
-                    ext.on_focused(target);
-                    return;
-                }
+        let next_idx = -1;
+        if (stack) next_idx = stack.active_id + (dir === 'left' ? -1 : 1);
+        const tab = stack && next_idx >= 0 && next_idx < stack.tabs.length ? stack.tabs[next_idx] : null;
+        if (tab) {
+            stack.activate(tab.entity);
+            const target = ext.windows.get(tab.entity);
+            if (target) {
+                target.activate(ext, true);
+                ext.on_focused(target);
+                return;
             }
         }
     }
-    focus_window_in(ext, (e, w) => e.focus_selector.left(e, w));
-}
-
-export function focus_right(ext) {
-    log.debug(`[kelp] focus right seahorse=${Boolean(ext.auto_tiler?.is_seahorse)}`);
-    if (ext.auto_tiler?.is_seahorse) { focus_in_strip(ext, 'right'); return; }
-    const win = ext.focus_window();
-    if (win && win.stack !== null && ext.auto_tiler) {
-        const stack = ext.auto_tiler.forest.stacks.get(win.stack);
-        if (stack && stack.active_id + 1 < stack.tabs.length) {
-            const next = stack.tabs[stack.active_id + 1];
-            if (next) {
-                stack.activate(next.entity);
-                const target = ext.windows.get(next.entity);
-                if (target) {
-                    target.activate(ext, true);
-                    ext.on_focused(target);
-                    return;
-                }
-            }
-        }
-    }
-    focus_window_in(ext, (e, w) => e.focus_selector.right(e, w));
-}
-
-export function focus_down(ext) {
-    log.debug(`[kelp] focus down seahorse=${Boolean(ext.auto_tiler?.is_seahorse)}`);
-    if (ext.auto_tiler?.is_seahorse) { focus_in_strip(ext, 'down'); return; }
-    focus_window_in(ext, (e, w) => e.focus_selector.down(e, w));
-}
-
-export function focus_up(ext) {
-    log.debug(`[kelp] focus up seahorse=${Boolean(ext.auto_tiler?.is_seahorse)}`);
-    if (ext.auto_tiler?.is_seahorse) { focus_in_strip(ext, 'up'); return; }
-    focus_window_in(ext, (e, w) => e.focus_selector.up(e, w));
-}
-
-function focus_window_in(ext, select) {
-    const focused = ext.focus_window();
-    if (!focused) return;
-    const target = select(ext, focused);
+    if (!win) return;
+    const target = ext.focus_selector[dir](ext, win);
     if (target) {
         target.activate(ext, true);
         ext.on_focused(target);
@@ -161,50 +106,30 @@ function focus_window_in(ext, select) {
 export function on_focused(ext, win) {
     if (!win) return;
     ext.size_signals_unblock(win);
-
     const prev_entity = ext.focused_window_entity();
-    if (prev_entity && !Ecs.entity_eq(prev_entity, win.entity)) {
-        const prev = ext.windows.get(prev_entity);
-        if (prev) prev.hide_border();
-    }
-
+    if (prev_entity && !Ecs.entity_eq(prev_entity, win.entity)) ext.windows.get(prev_entity)?.hide_border();
     ext.prev_focused = [ext.prev_focused[1], win.entity];
     win.show_border(ext);
-
-    if (ext.auto_tiler && win.is_tilable(ext)) {
-        if (ext.auto_tiler.is_seahorse) {
-            ext.auto_tiler.on_focused(ext, win);
-            return;
-        }
-        const entity = ext.auto_tiler.attached.get(win.entity);
-        const fork = entity ? ext.auto_tiler.forest.forks.get(entity) : null;
-        if (fork) {
-            const n = fork.left.is_in_stack(win.entity)
-                ? fork.left
-                : fork.right && fork.right.is_in_stack(win.entity)
-                  ? fork.right
-                  : null;
-            if (n && n.inner.kind === NodeKind.STACK) {
-                ext.auto_tiler.forest.stacks.get(n.inner.idx)?.activate(win.entity);
-            }
-        }
+    if (!ext.auto_tiler || !win.is_tilable(ext)) return;
+    if (ext.auto_tiler.is_seahorse) {
+        ext.auto_tiler.on_focused(ext, win);
+        return;
     }
+    const entity = ext.auto_tiler.attached.get(win.entity);
+    const fork = entity ? ext.auto_tiler.forest.forks.get(entity) : null;
+    if (!fork) return;
+    let n = null;
+    if (fork.left.is_in_stack(win.entity)) n = fork.left;
+    else if (fork.right?.is_in_stack(win.entity)) n = fork.right;
+    if (n && n.inner.kind === NodeKind.STACK) ext.auto_tiler.forest.stacks.get(n.inner.idx)?.activate(win.entity);
 }
 
-/**
- * Moves the currently focused window to an adjacent monitor in `direction`
- * (`Meta.DisplayDirection`).
- */
 export function move_window_to_monitor(ext, direction) {
-    const win = ext.focus_window();
-    if (!win) return;
-    const display = global.display;
-    if (!display) return;
-
+    const win = ext.focus_window(), display = global.display;
+    if (!win || !display) return;
     const current_mon = win.meta.get_monitor();
     const next_mon = display.get_monitor_neighbor_index(current_mon, direction);
     if (next_mon < 0 || next_mon === current_mon) return;
-
     win.meta.move_to_monitor(next_mon);
     ext.register_fn(() => {
         if (win.meta.get_monitor() !== current_mon && ext.monitors.get(win.entity)?.[0] === current_mon) {
@@ -214,19 +139,11 @@ export function move_window_to_monitor(ext, direction) {
     });
 }
 
-/**
- * Moves the currently focused window one workspace up/left or down/right and
- * activates the target workspace.
- */
 export function move_window_to_workspace(ext, direction) {
-    const win = ext.focus_window();
-    if (!win) return;
-    const wsm = global.workspace_manager;
-    if (!wsm) return;
-
+    const win = ext.focus_window(), wsm = global.workspace_manager;
+    if (!win || !wsm) return;
     const current_ws = win.meta.get_workspace();
     if (!current_ws) return;
-
     let target_ws = current_ws.get_neighbor(direction);
     if (!target_ws || target_ws === current_ws) {
         const last = direction === Meta.MotionDirection.DOWN || direction === Meta.MotionDirection.RIGHT;
@@ -236,7 +153,63 @@ export function move_window_to_workspace(ext, direction) {
             return;
         }
     }
-
     win.meta.change_workspace_by_index(target_ws.index(), false);
     target_ws.activate_with_focus(win.meta, global.get_current_time());
+}
+
+export function switch_mode(ext, mode) {
+    if (ext._switching_mode) return;
+    const target = TILING_MODES.includes(mode) ? mode : 'octopus';
+    if (ext.mode === target && Boolean(ext.auto_tiler) === (target !== 'otter')) {
+        ext.indicator?.sync_mode(target);
+        return;
+    }
+    ext._switching_mode = true;
+    try {
+        const focused = ext.focus_window(), ordered = ordered_tilable_windows(ext);
+        log.debug(`[kelp] switch ${ext.mode} -> ${target} order=${ordered.map((w) => w.entity).join('|')}`);
+        if (ext.mode === 'otter') for (const [, win] of ext.windows.iter()) win.floating_rect = win.rect();
+        ext._destroy_auto_tiler();
+        ext.mode = target;
+        ext.auto_tiler = ext._create_tiler_for_mode(target);
+        ext.settings.set_tiling_mode(target);
+        set_edge_tiling(ext, target === 'otter');
+        ext.indicator?.sync_mode(target);
+        ext.keybindings.sync(ext);
+        for (const [, win] of ext.windows.iter()) {
+            if (win.meta?.minimized) continue;
+            const actor = win.meta?.get_compositor_private?.();
+            actor?.[target === 'otter' || is_on_active_workspace(win, ext) ? 'show' : 'hide']?.();
+        }
+        if (ext.auto_tiler) {
+            for (const win of ordered) {
+                if (win.is_tilable(ext) && !win.meta?.minimized) ext.auto_tiler.auto_tile(ext, win, true);
+            }
+            ext.auto_tiler.retile_all(ext);
+            if (focused && !focused.meta?.minimized && ext.auto_tiler.is_seahorse) {
+                ext.auto_tiler.on_focused(ext, focused);
+            }
+        } else {
+            cascade_otter_windows(ext, focused);
+        }
+        if (focused && !focused.meta?.minimized && is_on_active_workspace(focused, ext)) {
+            ext.register_fn(() => focused.activate(ext, false));
+        }
+        ext.show_border_on_focused();
+    } finally {
+        ext._switching_mode = false;
+    }
+}
+
+export function move_global(ext, dir) {
+    log.debug(`[kelp] move_global dir=${dir} seahorse=${Boolean(ext.auto_tiler?.is_seahorse)}`);
+    if (ext.auto_tiler?.is_seahorse) {
+        move_in_strip(ext, ['left', 'up', 'right', 'down'][dir]);
+        return;
+    }
+    if (!ext.auto_tiler) {
+        snap_otter_window(ext, dir);
+        return;
+    }
+    ext.tiler[['move_left', 'move_up', 'move_right', 'move_down'][dir]](ext, ext.focus_window()?.entity);
 }

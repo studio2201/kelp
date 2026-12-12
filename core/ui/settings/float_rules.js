@@ -82,6 +82,7 @@ function safe_regex_match(pattern, target) {
         }
         return rx.test(bounded);
     } catch (_e) {
+        /* Invalid user regex pattern — ignore match safely */
         return false;
     }
 }
@@ -123,15 +124,6 @@ export class Config {
             if (!r.disabled && r.class === wm_class && r.title === undefined) return;
         }
         this.float.push({ class: String(wm_class), disabled: false });
-        this.save();
-    }
-
-    add_window_exception(wm_class, wm_title) {
-        if (!wm_class || !wm_title) return;
-        for (const r of this.float) {
-            if (!r.disabled && r.class === wm_class && r.title === wm_title) return;
-        }
-        this.float.push({ class: String(wm_class), title: String(wm_title), disabled: false });
         this.save();
     }
 

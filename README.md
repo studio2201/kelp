@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="brand/icon-160.png" width="128" height="128" alt="Kelp Icon" />
+  <img src="shell/brand/icon-160.png" width="128" height="128" alt="Kelp Icon" />
 </p>
 
 # Kelp
@@ -12,7 +12,7 @@
 
 **Kelp** (`kelp@studio2201.github.io`) provides **three layout modes** — **Octopus (2D Grid)**, **Seahorse (Scrolling Strip)**, and **Otter (Floating)** — each with its own top-bar indicator icon (`kelp-octopus-symbolic.svg`, `kelp-seahorse-symbolic.svg`, `kelp-otter-symbolic.svg`), plus window stacking, active focus borders, and a 4-tab Libadwaita Settings & About dialog for **GNOME 51 on Wayland**.
 
-Built from System76's Pop Shell — stripped of legacy X11 and launcher bloat, and updated for modern GNOME (GNOME 51, including Fedora 46+, Arch, and Debian). Official project artwork is archived in [`brand/`](shell/brand/) (`icon-512.png`, `icon-256.png`, `icon-160.png`, `favicon-64.png`).
+Built from System76's Pop Shell — stripped of legacy X11 and launcher bloat, and updated for modern GNOME (GNOME 51, including Fedora 46+, Arch, and Debian). Official project artwork is archived in [`shell/brand/`](shell/brand/) (`icon-512.png`, `icon-256.png`, `icon-160.png`, `favicon-64.png`).
 
 > 🌐 [**Project Website (`studio2201.github.io/kelp`)**](https://studio2201.github.io/kelp/) · 🧩 [**Get Kelp on GNOME Extensions**](https://extensions.gnome.org/extension/11479/kelp/) · ⭐ [**Star studio2201/kelp on GitHub**](https://github.com/studio2201/kelp)
 
@@ -24,9 +24,9 @@ Left-clicking the top-bar icon (or pressing `Super + Y`) cycles through all 3 mo
 
 | Top-Bar Icon | Layout Mode | Layout Style | Left-Click / Scroll Action |
 | :---: | :--- | :--- | :--- |
-| <img src="extension/ui/icons/kelp-octopus-symbolic.svg" width="32" height="32" alt="Octopus 2D Grid Icon" /> | **Octopus — 2D Grid** *(Default)* | Hyprland-style 2D Binary Space Partitioning (`OctopusTiler` + `Forest` in `engine/octopus/`) with tabbed stacks (`Super + S`). | Left-click switches to **Seahorse** |
-| <img src="extension/ui/icons/kelp-seahorse-symbolic.svg" width="32" height="32" alt="Seahorse Scrolling Strip Icon" /> | **Seahorse — Scrolling Strip** | Niri/PaperWM-style horizontal scrolling strip of full-height columns (`SeahorseTiler` in `engine/seahorse/`), progressively sizing from **1/1 full width** (1 window) → **1/2 each** (2 windows) → **1/3 each** (3+ windows, up to 3 columns visible at once; `Super + O` for a full-width column (minus the peek gutter and outer gap) toggle, `Super + Enter` -> `Shift + Left/Right` or mouse drag to resize column widths) with clickable `8px` screen-edge peek slivers that jump directly to off-screen neighbor columns. | Left-click switches to **Otter** · Mouse wheel scrolls columns |
-| <img src="extension/ui/icons/kelp-otter-symbolic.svg" width="32" height="32" alt="Otter Floating Icon" /> | **Otter — Floating** | Standard GNOME / Windows free-floating mode (`engine/otter/otter_tiler.js`) with gently cascaded windows, monitor edge-tiling, and `Ctrl/Shift + Super + Left/Right/Up/Down` 50% edge-snap. | Left-click switches to **Octopus** |
+| <img src="shell/icons/kelp-octopus-symbolic.svg" width="32" height="32" alt="Octopus 2D Grid Icon" /> | **Octopus — 2D Grid** *(Default)* | Hyprland-style 2D Binary Space Partitioning (`OctopusTiler` + `Forest` in `core/engine/octopus/`) with tabbed stacks (`Super + S`). | Left-click switches to **Seahorse** |
+| <img src="shell/icons/kelp-seahorse-symbolic.svg" width="32" height="32" alt="Seahorse Scrolling Strip Icon" /> | **Seahorse — Scrolling Strip** | Niri/PaperWM-style horizontal scrolling strip of full-height columns (`SeahorseTiler` in `core/engine/seahorse/`), progressively sizing from **1/1 full width** (1 window) → **1/2 each** (2 windows) → **1/3 each** (3+ windows, up to 3 columns visible at once; `Super + O` for a full-width column (minus the peek gutter and outer gap) toggle, `Super + Enter` -> `Shift + Left/Right` or mouse drag to resize column widths) with clickable `8px` screen-edge peek slivers that jump directly to off-screen neighbor columns. | Left-click switches to **Otter** · Mouse wheel scrolls columns |
+| <img src="shell/icons/kelp-otter-symbolic.svg" width="32" height="32" alt="Otter Floating Icon" /> | **Otter — Floating** | Standard GNOME / Windows free-floating mode (`core/engine/tilers.js`) with gently cascaded windows, monitor edge-tiling, and `Ctrl/Shift + Super + Left/Right/Up/Down` 50% edge-snap. | Left-click switches to **Octopus** |
 
 ---
 
@@ -54,7 +54,7 @@ Install with one click in your browser or through **Extension Manager**:
 
 ### Option 2 — Install from GitHub Release `.zip`
 
-Download `kelp@studio2201.github.io.shell-extension.zip` from [**GitHub Releases (`v2.8.8`)**](https://github.com/studio2201/kelp/releases/latest):
+Download `kelp@studio2201.github.io.shell-extension.zip` from [**GitHub Releases (`v2.8.9`)**](https://github.com/studio2201/kelp/releases/latest):
 
 ```bash
 gnome-extensions install --force kelp@studio2201.github.io.shell-extension.zip

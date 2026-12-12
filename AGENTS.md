@@ -31,7 +31,7 @@ Kelp (`kelp@studio2201.github.io`) is built on five uncompromising engineering p
 ## 3. Process-Boundary & GNOME Shell / EGO Lifecycle Invariants (`tests/test_refusal.js`)
 
 - **ES2022 Strictness**: Zero `var` declarations (`const`/`let` only) and zero loose equality operators (`===`/`!==` only).
-- **Process Boundary Separation**: `shell/prefs.js` runs in the GTK4 `gnome-extensions-app` process. Neither `prefs.js` nor any module in its import chain (`core/engine/geom/focus.js`, `core/engine/geom/rectangle.js`, `core/engine/ecs/events.js`, `shell/ui/settings/gsettings.js`, `shell/ui/settings/prefs_pages.js`) may import compositor-only typelibs (`gi://Meta`, `gi://Clutter`, `gi://St`, `gi://Shell`, `resource:///org/gnome/shell/*`).
+- **Process Boundary Separation**: `shell/prefs.js` runs in the GTK4 `gnome-extensions-app` process. Neither `prefs.js` nor any module in its import chain (`core/engine/geom/focus.js`, `core/engine/geom/rectangle.js`, `core/engine/ecs/events.js`, `shell/ui/settings/color.js`, `shell/ui/settings/gsettings.js`, `shell/ui/settings/prefs_pages.js`) may import compositor-only typelibs (`gi://Meta`, `gi://Clutter`, `gi://St`, `gi://Shell`, `resource:///org/gnome/shell/*`).
 - **Deterministic EGO Teardown**: `shell/extension.js` performs zero top-level work at import time and deterministically cleans up all named `GLib` sources, signals, keybindings, borders, stacks, modal dialogs, themes, and Mutter `edge-tiling` / `focus-mode` preferences in `disable()`.
 
 ---
@@ -48,14 +48,14 @@ Kelp (`kelp@studio2201.github.io`) is built on five uncompromising engineering p
   - [`shell/prefs.js`](shell/prefs.js): `KelpPreferences extends ExtensionPreferences` GTK4 preferences UI.
 - **Engine (`core/engine/` + `shell/engine/` — 5 domain subdirectories)**:
   - `core/engine/ecs/`: [`world.js`](core/engine/ecs/world.js) (world + slot arena), [`events.js`](core/engine/ecs/events.js) (event tags, `Result`, logging, GLib event scheduler)
-  - `core/engine/geom/`: [`rectangle.js`](core/engine/geom/rectangle.js) (bounding box, distance math, BSP drop-zone classification), [`focus.js`](core/engine/geom/focus.js) (focus selection, move/resize ops, active-hint predicates)
+  - `core/engine/geom/`: [`rectangle.js`](core/engine/geom/rectangle.js) (bounding box, `Direction`, distance math, BSP drop-zone classification), [`focus.js`](core/engine/geom/focus.js) (focus selection, move/resize ops, active-hint predicates)
   - `core/engine/octopus/`: [`octopus_tiler.js`](core/engine/octopus/octopus_tiler.js), [`octopus_drop.js`](core/engine/octopus/octopus_drop.js), [`forest.js`](core/engine/octopus/forest.js), [`forest_resize.js`](core/engine/octopus/forest_resize.js), [`fork.js`](core/engine/octopus/fork.js), [`node.js`](core/engine/octopus/node.js)
   - `core/engine/seahorse/`: [`seahorse_tiler.js`](core/engine/seahorse/seahorse_tiler.js)
   - [`tilers.js`](core/engine/tilers.js) (Otter floating/edge-snap engine + Seahorse column layout)
   - `shell/engine/modal/`: [`modal_tiler.js`](shell/engine/modal/modal_tiler.js), [`modal_actions.js`](shell/engine/modal/modal_actions.js)
 - **Window Management (`shell/window/`)**:
-  - [`controller.js`](shell/window/controller.js), [`controller_signals.js`](shell/window/controller_signals.js), [`controller_display.js`](shell/window/controller_display.js), [`controller_workspace.js`](shell/window/controller_workspace.js), [`shell_window.js`](shell/window/shell_window.js), [`window_border.js`](shell/window/window_border.js), [`keybindings.js`](shell/window/keybindings.js) (shortcuts + tiling-mode switch)
+  - [`controller.js`](shell/window/controller.js), [`controller_signals.js`](shell/window/controller_signals.js), [`controller_display.js`](shell/window/controller_display.js), [`controller_workspace.js`](shell/window/controller_workspace.js) (workspace queries, directional focus, monitor/workspace moves, tiling-mode switch), [`shell_window.js`](shell/window/shell_window.js), [`window_border.js`](shell/window/window_border.js), [`keybindings.js`](shell/window/keybindings.js) (shortcuts + stock accelerator overrides)
 - **UI & Settings (`core/ui/` + `shell/ui/`)**:
   - `core/ui/settings/`: [`float_rules.js`](core/ui/settings/float_rules.js) (built-in + user floating-exception matcher, byte-bounded JSON config)
-  - `shell/ui/`: [`stack.js`](shell/ui/stack.js), [`panel_indicator.js`](shell/ui/panel_indicator.js), [`exception_dialog.js`](shell/ui/exception_dialog.js), `shell/ui/dark.css`, `shell/ui/light.css`, `shell/ui/highcontrast.css`
-  - `shell/ui/settings/`: [`color.js`](shell/ui/settings/color.js) (stack tab widgets + relative-luminance text-colour helpers), [`gsettings.js`](shell/ui/settings/gsettings.js) (settings wrapper + colour codec), [`prefs_pages.js`](shell/ui/settings/prefs_pages.js) (preferences row builders, shortcuts and about pages, border presets, suite accent sync)
+  - `shell/ui/`: [`stack.js`](shell/ui/stack.js) (tabbed stack container + tab widgets), [`panel_indicator.js`](shell/ui/panel_indicator.js), [`exception_dialog.js`](shell/ui/exception_dialog.js), `shell/ui/dark.css`, `shell/ui/light.css`, `shell/ui/highcontrast.css`
+  - `shell/ui/settings/`: [`color.js`](shell/ui/settings/color.js) (CSS color parser, sRGB relative luminance, suite-wide accent color sync), [`gsettings.js`](shell/ui/settings/gsettings.js) (typed GSettings wrapper), [`prefs_pages.js`](shell/ui/settings/prefs_pages.js) (preferences row builders, shortcuts and about pages, border presets)

@@ -2,7 +2,6 @@
 // Mutter Meta.Window wrapper (`ShellWindow`) bridging ECS entities to GNOME Shell window actors.
 
 import Meta from 'gi://Meta';
-import Shell from 'gi://Shell';
 import { entity_eq } from '../../core/engine/ecs/world.js';
 import { Rectangle } from '../../core/engine/geom/rectangle.js';
 import { WindowBorder, place_cursor_on_rect } from './window_border.js';
@@ -25,20 +24,29 @@ export function is_screen_lock_window(meta) {
 
 export class ShellWindow {
     constructor(entity, window, _window_type, ext) {
-        this.entity = entity; this.meta = window; this.ext = ext;
+        this.entity = entity;
+        this.meta = window;
+        this.ext = ext;
         this.known_workspace = this.workspace_id();
         this.grab = false;
         // Mutter asserts when a window is raised before it is in the stack.
         this.awaiting_first_restack = false;
-        this.stack = null; this.stack_Previously_hidden = false; this.smart_gapped = false;
-        this.prev_rect = null; this.target_rect = null; this._move_seq = 0;
-        this.border = new WindowBorder(this); this.window_signals = [];
+        this.stack = null;
+        this.stack_Previously_hidden = false;
+        this.smart_gapped = false;
+        this.prev_rect = null;
+        this.target_rect = null;
+        this._move_seq = 0;
+        this.border = new WindowBorder(this);
+        this.window_signals = [];
         this.bind_window_events();
         this.update_border_layout();
     }
 
     bind_window_events() {
-        const connect = (sig, cb) => { this.window_signals.push(this.meta.connect(sig, cb)); };
+        const connect = (sig, cb) => {
+            this.window_signals.push(this.meta.connect(sig, cb));
+        };
         connect('size-changed', () => this.window_changed());
         connect('position-changed', () => this.window_changed());
         connect('workspace-changed', () => this.workspace_changed());
@@ -65,7 +73,8 @@ export class ShellWindow {
         // the window is activated once 'restacked' has been seen.
         if (this.awaiting_first_restack) return;
         const move_mouse = typeof ext_or_move === 'boolean' ? ext_or_move : maybe_move;
-        const ext = this.ext, ws = this.meta.get_workspace();
+        const ext = this.ext;
+        const ws = this.meta.get_workspace();
         this.meta.unminimize();
         if (ws) ws.activate_with_focus(this.meta, global.get_current_time());
         else this.meta.activate(global.get_current_time());
@@ -79,24 +88,9 @@ export class ShellWindow {
         return this.meta !== null && !this.meta.in_destruction?.() && this.meta.get_compositor_private() !== null;
     }
 
-    cmdline() { const pid = this.meta.get_pid(); return pid <= 0 ? null : String(pid); }
-    decoration(_ext, callback) { if (this.actor_exists()) callback(); }
-
-    icon(_ext, size) {
-        const app = Shell.WindowTracker.get_default().get_window_app(this.meta);
-        return app ? app.create_icon_texture(size) : null;
-    }
-
     is_maximized() {
         if (typeof this.meta.is_maximized === 'function') return Boolean(this.meta.is_maximized());
         return Boolean(this.meta.maximized_horizontally || this.meta.maximized_vertically);
-    }
-
-    is_single_max_screen() {
-        const display = global.display;
-        if (!display) return false;
-        const area = display.get_monitor_geometry(this.meta.get_monitor()), r = this.rect();
-        return r.width >= area.width && r.height >= area.height;
     }
 
     is_tilable(ext) {
@@ -106,7 +100,8 @@ export class ShellWindow {
         if (this.meta.is_override_redirect() || this.meta.get_transient_for() !== null) return false;
         if (this.meta.is_skip_taskbar() && !ext.settings.show_skip_taskbar()) return false;
 
-        const wm_class = this.meta.get_wm_class(), wm_title = this.meta.get_title();
+        const wm_class = this.meta.get_wm_class();
+        const wm_title = this.meta.get_title();
         if (wm_class === null && wm_title === null) return false;
         if (typeof wm_title === 'string' && (wm_title.startsWith('Desktop Icons ') || wm_title.includes('@!'))) {
             return false;
@@ -114,8 +109,6 @@ export class ShellWindow {
         if (ext.conf.window_shall_float(wm_class, wm_title)) return ext.contains_tag(this.entity, 3);
         return true;
     }
-
-    may_decorate() { return !this.meta.is_client_decorated(); }
 
     unmaximize() {
         if (this.meta.unmaximize.length === 0) this.meta.unmaximize();
@@ -157,7 +150,9 @@ export class ShellWindow {
                 if (on_complete) on_complete();
                 this.show_border(ext);
             } finally {
-                ext.register_fn(() => { if (seq === this._move_seq) ext.size_signals_unblock(this); });
+                ext.register_fn(() => {
+                    if (seq === this._move_seq) ext.size_signals_unblock(this);
+                });
             }
         };
         ext.register_fn(apply);
@@ -165,36 +160,22 @@ export class ShellWindow {
 
     name(_ext) { return this.meta.get_wm_class() || 'Application'; }
     rect() { return Rectangle.from_meta(this.meta.get_frame_rect()); }
-    same_monitor(other) { return this.meta.get_monitor() === other.meta.get_monitor(); }
-    same_workspace(other) { return this.workspace_id() === other.workspace_id(); }
-
-    swap(ext, other) {
-        const ar = this.rect().clone(), br = other.rect().clone();
-        this.move(ext, br);
-        other.move(ext, ar);
-        if (ext.settings.mouse_cursor_follow()) {
-            place_cursor_on_rect(br, ext.settings.mouse_cursor_focus_location());
-        }
-    }
-
     title() { return this.meta.get_title() || this.meta.get_wm_class() || ''; }
-    workspace_id() { const ws = this.meta.get_workspace(); return ws ? ws.index() : 0; }
+    workspace_id() {
+        const ws = this.meta.get_workspace();
+        return ws ? ws.index() : 0;
+    }
     hide_border() { if (this.border) this.border.hide(); }
-
     show_border(ext = this.ext) {
         if (!this.border) return;
         const f = ext.focus_window();
         if (f === this || entity_eq(ext.focused_window_entity(), this.entity)) this.border.show(ext);
     }
-
     update_border_layout() {
         if (!this.border) return;
         const f = this.ext.focus_window();
-        if (f === this || entity_eq(this.ext.focused_window_entity(), this.entity)) {
-            this.border.show(this.ext);
-        } else {
-            this.border.hide();
-        }
+        if (f === this || entity_eq(this.ext.focused_window_entity(), this.entity)) this.border.show(this.ext);
+        else this.border.hide();
     }
 
     window_changed() {
@@ -244,6 +225,7 @@ export class ShellWindow {
     destroy() {
         if (this.meta) for (const sig of this.window_signals) this.meta.disconnect(sig);
         this.window_signals = [];
-        if (this.border) { this.border.destroy(); this.border = null; }
+        this.border?.destroy();
+        this.border = null;
     }
 }

@@ -1,10 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Libadwaita preferences row builders, shortcuts and about pages, border presets, and the suite accent sync.
+// Libadwaita preferences row builders, shortcuts and about pages, and border presets.
 
 import Adw from 'gi://Adw';
-import Gio from 'gi://Gio';
-import GLib from 'gi://GLib';
-import { parse_rgba, format_rgba } from './gsettings.js';
 import Gtk from 'gi://Gtk';
 
 export const BORDER_PRESETS = Object.freeze([
@@ -77,6 +74,44 @@ const SHORTCUT_GROUPS = Object.freeze([
     ],
 ]);
 
+const SUPPORT_LINKS = Object.freeze([
+    [
+        'GNOME Extensions Page (extensions.gnome.org)',
+        'Install, rate, or review Kelp on the official GNOME Extensions portal',
+        'GNOME Extensions',
+        'https://extensions.gnome.org/extension/11479/kelp/',
+        null,
+    ],
+    [
+        'Star Kelp on GitHub',
+        'Star studio2201/kelp to help other GNOME &amp; Linux users discover Kelp',
+        'Star on GitHub',
+        'https://github.com/studio2201/kelp',
+        null,
+    ],
+    [
+        'Tuition, Not Coffee — Help send my daughter to college',
+        "Skip the coffee — 100% of sponsorships go toward my daughter's college &amp; future fund",
+        'Tuition, Not Coffee',
+        'https://ubermetroid.github.io/tuition-not-coffee',
+        'https://github.com/studio2201/kelp',
+    ],
+    [
+        'Project Website &amp; Documentation',
+        'Explore the interactive mode guide, architecture overview, and shortcut reference',
+        'Open Website',
+        'https://studio2201.github.io/kelp/',
+        null,
+    ],
+    [
+        'Report an Issue or Request a Feature',
+        'Found a bug or window exception rule to add? Open an issue on GitHub',
+        'Report Issue',
+        'https://github.com/studio2201/kelp/issues',
+        null,
+    ],
+]);
+
 function add_link_row(group, title, subtitle, button_label, url, fallback_url = null) {
     const row = new Adw.ActionRow({ title, subtitle });
     const btn = new Gtk.Button({ label: button_label, valign: Gtk.Align.CENTER, css_classes: ['pill'] });
@@ -84,7 +119,10 @@ function add_link_row(group, title, subtitle, button_label, url, fallback_url = 
         const win = btn.get_root?.() ?? null;
         const launcher = new Gtk.UriLauncher({ uri: url });
         launcher.launch(win, null, (_l, res) => {
-            try { launcher.launch_finish(res); } catch (_e) {
+            try {
+                launcher.launch_finish(res);
+            } catch (_e) {
+                // Primary URI launch failed; fall back to repository link if configured.
                 if (fallback_url) new Gtk.UriLauncher({ uri: fallback_url }).launch(win, null, null);
             }
         });
@@ -120,48 +158,7 @@ export function build_shortcuts_page() {
     return page;
 }
 
-// The support links of the about page: the extension portal, the source
-// repository, the sponsor page, the website, and the issue tracker.
-function add_support_links(group) {
-    add_link_row(
-        group,
-        'GNOME Extensions Page (extensions.gnome.org)',
-        'Install, rate, or review Kelp on the official GNOME Extensions portal',
-        'GNOME Extensions',
-        'https://extensions.gnome.org/extension/11479/kelp/',
-    );
-    add_link_row(
-        group,
-        'Star Kelp on GitHub',
-        'Star studio2201/kelp to help other GNOME &amp; Linux users discover Kelp',
-        'Star on GitHub',
-        'https://github.com/studio2201/kelp',
-    );
-    add_link_row(
-        group,
-        'Tuition, Not Coffee — Help send my daughter to college',
-        "Skip the coffee — 100% of sponsorships go toward my daughter's college &amp; future fund",
-        'Tuition, Not Coffee',
-        'https://ubermetroid.github.io/tuition-not-coffee',
-        'https://github.com/studio2201/kelp',
-    );
-    add_link_row(
-        group,
-        'Project Website &amp; Documentation',
-        'Explore the interactive mode guide, architecture overview, and shortcut reference',
-        'Open Website',
-        'https://studio2201.github.io/kelp/',
-    );
-    add_link_row(
-        group,
-        'Report an Issue or Request a Feature',
-        'Found a bug or window exception rule to add? Open an issue on GitHub',
-        'Report Issue',
-        'https://github.com/studio2201/kelp/issues',
-    );
-}
-
-export function build_about_page(version_name = 'v2.8.8') {
+export function build_about_page(version_name = 'v2.8.9') {
     const page = new Adw.PreferencesPage({
         title: 'About & Support',
         icon_name: 'help-about-symbolic',
@@ -177,7 +174,7 @@ export function build_about_page(version_name = 'v2.8.8') {
         title: 'Kelp Release Version',
         subtitle: 'Zero-subprocess, zero-telemetry Wayland tiling extension for GNOME Shell',
     });
-    const clean_ver = String(version_name || '2.8.8').replace(/^v/, '');
+    const clean_ver = String(version_name || '2.8.9').replace(/^v/, '');
     ver_row.add_suffix(new Gtk.Label({
         label: `v${clean_ver}`, valign: Gtk.Align.CENTER, css_classes: ['monospace'],
     }));
@@ -198,43 +195,9 @@ export function build_about_page(version_name = 'v2.8.8') {
         description: 'If Kelp improves your daily workflow, starring the repository or sponsoring ' +
             'development helps keep GNOME 51 support fast and rock-solid.',
     });
-
-    add_support_links(support_group);
+    for (const [title, subtitle, label, url, fallback] of SUPPORT_LINKS) {
+        add_link_row(support_group, title, subtitle, label, url, fallback);
+    }
     page.add(support_group);
     return page;
-}
-
-export const SUITE_COLOR_TARGETS = Object.freeze([
-    Object.freeze(['coral@studio2201.github.io', 'org.gnome.shell.extensions.coral', 'border-color-rgba']),
-    Object.freeze(['kelp@studio2201.github.io', 'org.gnome.shell.extensions.kelp', 'hint-color-rgba']),
-    Object.freeze(['reef@studio2201.github.io', 'org.gnome.shell.extensions.reef', 'border-color-rgba']),
-    Object.freeze(['seabed@studio2201.github.io', 'org.gnome.shell.extensions.seabed', 'border-color-rgba']),
-    Object.freeze(['shoal@studio2201.github.io', 'org.gnome.shell.extensions.shoal', 'attention-color-rgba']),
-]);
-
-export function sync_color_across_suite(css_color, ext_base_dir = null, backend = null) {
-    const normalized = format_rgba(parse_rgba(css_color));
-    const base_dir = ext_base_dir || GLib.build_filenamev([GLib.get_user_data_dir(), 'gnome-shell', 'extensions']);
-    const default_src = Gio.SettingsSchemaSource.get_default();
-    let updated = 0;
-    for (let i = 0; i < SUITE_COLOR_TARGETS.length; i += 1) {
-        const [uuid, schema_id, key] = SUITE_COLOR_TARGETS[i];
-        const schema_dir = GLib.build_filenamev([base_dir, uuid, 'schemas']);
-        const compiled = GLib.build_filenamev([schema_dir, 'gschemas.compiled']);
-        if (!GLib.file_test(compiled, GLib.FileTest.IS_REGULAR)) continue;
-        try {
-            const src = Gio.SettingsSchemaSource.new_from_directory(schema_dir, default_src, false);
-            const schema = src.lookup(schema_id, true);
-            if (!schema || !schema.has_key(key)) continue;
-            const gs = backend
-                ? new Gio.Settings({ settings_schema: schema, backend })
-                : new Gio.Settings({ settings_schema: schema });
-            if (gs.is_writable(key)) {
-                gs.set_string(key, normalized);
-                updated += 1;
-            }
-        } catch (_e) { /* skip unavailable extension schema */ }
-    }
-    Gio.Settings.sync();
-    return updated;
 }

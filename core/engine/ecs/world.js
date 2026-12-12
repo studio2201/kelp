@@ -1,11 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Generational ECS world with its O(1) slot arena (Storage, World, Arena) and entity state tags.
 
-
-
-const Tiled = 0;
 export const Floating = 1;
-const Blocked = 2;
 export const ForceTile = 3;
 
 export function entity_eq(a, b) {
@@ -29,8 +25,7 @@ class Storage {
     *_iter() {
         let idx = 0;
         for (const slot of this.store) {
-            if (slot)
-                yield [idx, slot];
+            if (slot) yield [idx, slot];
             idx += 1;
         }
     }
@@ -43,8 +38,7 @@ class Storage {
 
     *find(func) {
         for (const [idx, [gen, value]] of this._iter()) {
-            if (func(value))
-                yield entity_new(idx, gen);
+            if (func(value)) yield entity_new(idx, gen);
         }
     }
 
@@ -59,20 +53,10 @@ class Storage {
     }
 
     get(entity) {
-        if (!entity)
-            return null;
+        if (!entity) return null;
         const [id, gen] = entity;
         const val = this.store[id];
         return val && val[0] === gen ? val[1] : null;
-    }
-
-    get_or(entity, init) {
-        let value = this.get(entity);
-        if (value === null) {
-            value = init();
-            this.insert(entity, value);
-        }
-        return value;
     }
 
     insert(entity, component) {
@@ -85,9 +69,7 @@ class Storage {
 
     remove(entity) {
         const comp = this.get(entity);
-        if (comp !== null) {
-            this.store[entity[0]] = null;
-        }
+        if (comp !== null) this.store[entity[0]] = null;
         return comp;
     }
 
@@ -173,9 +155,7 @@ export class World {
 
     unregister_storage(storage) {
         const matched = this.storages.indexOf(storage);
-        if (matched !== -1) {
-            swap_remove(this.storages, matched);
-        }
+        if (matched !== -1) swap_remove(this.storages, matched);
     }
 }
 
@@ -206,8 +186,7 @@ export class Arena {
     }
 
     remove(n) {
-        if (this.slots[n] === null || this.slots[n] === undefined)
-            return null;
+        if (this.slots[n] === null || this.slots[n] === undefined) return null;
         const v = this.slots[n];
         this.slots[n] = null;
         this.unused.push(n);
@@ -216,8 +195,7 @@ export class Arena {
 
     *values() {
         for (const v of this.slots) {
-            if (v !== null && v !== undefined)
-                yield v;
+            if (v !== null && v !== undefined) yield v;
         }
     }
 }

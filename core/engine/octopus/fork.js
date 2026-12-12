@@ -11,19 +11,16 @@ const MAX_PARENT_DEPTH = 64;
 export class Fork {
     constructor(entity, left, right, area, workspace, monitor, orient) {
         this.prev_ratio = 0.5;
-        this.minimum_ratio = 0.1;
         this.orientation_changed = false;
         this.is_toplevel = false;
         this.toplevel_key = null;
         this.smart_gapped = false;
         this.n_toggled = 0;
-        this.on_primary_display = globalThis.global?.display?.get_primary_monitor?.() === monitor;
         this.area = area;
         this.left = left;
         this.right = right;
         this.workspace = workspace;
         this.length_left = Math.round((orient === Rect.Orientation.HORIZONTAL ? this.area.width : this.area.height) / 2);
-        this.prev_length_left = this.length_left;
         this.entity = entity;
         this.orientation = orient;
         this.monitor = monitor;
@@ -46,52 +43,26 @@ export class Fork {
     is_horizontal() { return Rect.Orientation.HORIZONTAL === this.orientation; }
     length() { return this.is_horizontal() ? this.area.width : this.area.height; }
 
-    find_branch(entity) {
-        const locate = (branch) => {
-            if (branch.inner.kind === node.NodeKind.WINDOW && Ecs.entity_eq(branch.inner.entity, entity))
-                return branch;
-            if (branch.inner.kind === node.NodeKind.STACK) {
-                for (const e of branch.inner.entities)
-                    if (Ecs.entity_eq(e, entity)) return branch;
-            }
-            return null;
-        };
-        return locate(this.left) ?? (this.right ? locate(this.right) : null);
-    }
-
     replace_window(ext, a, b) {
-        let closure = null;
-        const check_right = () => {
-            if (!this.right) return;
-            const inner = this.right.inner;
-            if (inner.kind === node.NodeKind.WINDOW) {
-                if (Ecs.entity_eq(inner.entity, a.entity)) closure = () => { inner.entity = b.entity; };
-            } else if (inner.kind === node.NodeKind.STACK) {
-                const idx = node.stack_find(inner, a.entity);
-                if (idx === null) return;
-                closure = () => {
-                    node.stack_replace(ext, inner, b, idx);
-                    inner.entities[idx] = b.entity;
+        for (const branch of [this.left, this.right]) {
+            if (!branch) continue;
+            const inner = branch.inner;
+            if (inner.kind === node.NodeKind.WINDOW && Ecs.entity_eq(inner.entity, a.entity)) {
+                return () => {
+                    inner.entity = b.entity;
                 };
             }
-        };
-        if (this.left.inner.kind === node.NodeKind.FORK) {
-            check_right();
-        } else if (this.left.inner.kind === node.NodeKind.WINDOW) {
-            const inner = this.left.inner;
-            if (Ecs.entity_eq(inner.entity, a.entity)) closure = () => { inner.entity = b.entity; };
-            else check_right();
-        } else if (this.left.inner.kind === node.NodeKind.STACK) {
-            const inner_s = this.left.inner;
-            const idx = node.stack_find(inner_s, a.entity);
-            if (idx !== null) {
-                closure = () => {
-                    node.stack_replace(ext, inner_s, b, idx);
-                    inner_s.entities[idx] = b.entity;
-                };
-            } else check_right();
+            if (inner.kind === node.NodeKind.STACK) {
+                const idx = node.stack_find(inner, a.entity);
+                if (idx !== null) {
+                    return () => {
+                        node.stack_replace(ext, inner, b, idx);
+                        inner.entities[idx] = b.entity;
+                    };
+                }
+            }
         }
-        return closure;
+        return null;
     }
 
     set_area(area) {
@@ -103,9 +74,7 @@ export class Fork {
         const fork_len = this.is_horizontal() ? this.area.width : this.area.height;
         const min_b = Math.min(256, Math.max(32, Math.floor(fork_len / 4)));
         const max_b = Math.max(min_b, fork_len - min_b);
-        const clamped = Math.round(Math.max(min_b, Math.min(max_b, left_length)));
-        this.prev_length_left = clamped;
-        this.length_left = clamped;
+        this.length_left = Math.round(Math.max(min_b, Math.min(max_b, left_length)));
         return this;
     }
 
@@ -186,11 +155,7 @@ export class Fork {
             ? Rect.Orientation.VERTICAL : Rect.Orientation.HORIZONTAL;
         this.orientation_changed = true;
         if (this.n_toggled === 1) {
-            if (this.right) {
-                const tmp = this.right;
-                this.right = this.left;
-                this.left = tmp;
-            }
+            this.swap_branches();
             this.n_toggled = 0;
         } else {
             this.n_toggled += 1;
