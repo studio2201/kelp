@@ -128,9 +128,10 @@ function verify_boundaries_and_invariants() {
         'touch-event', 'icons/kelp-octopus-symbolic.svg', 'icons/kelp-seahorse-symbolic.svg',
         'icons/kelp-otter-symbolic.svg', 'Octopus (2D BSP)', 'Seahorse (Scrolling Columns)',
         'Otter (Floating & Snap)', 'Tiling Mode &amp; Window Control', 'Toggle Maximize / Close Focused Window',
-        'v2.8.11', 'match_preset(', 'Three instant layout modes:', '"name": "Studio 2201: Kelp (Auto-Tiler)"',
+        'v3.0.0', 'match_preset(', 'Three instant layout modes:', '"name": "Studio 2201: Kelp (Auto-Tiler)"',
         'Sync Color Across Suite', 'sync_color_across_suite', 'Select your default layout mode and tiling behavior',
-        'Customize the focus border ring and 1-click color presets'];
+        'Customize the focus border ring and 1-click color presets', 'name="smart-border"', 'name="cycle-column-width"',
+        'name="promote-to-master"', 'Smart Focus Border', 'Sync Border Geometry', 'sync_geometry_across_suite'];
     for (const req of reqs) assert(combined.includes(req), `Missing invariant: ${req}`);
     assert(!combined.includes('Rust installer') && !combined.includes('cargo install') &&
         !combined.toLowerCase().includes('kelp-forest') && !combined.toLowerCase().includes('kelp forest'),
@@ -196,11 +197,11 @@ function verify_source_guards(js_files) {
     const ma = read_text(GLib.build_filenamev([REPO_ROOT, 'shell', 'engine', 'modal', 'modal_actions.js']));
     const ctrl = read_text(GLib.build_filenamev([REPO_ROOT, 'shell', 'window', 'controller.js']));
     assert(border.includes('window_hint_visible(win, this.ext)') && border.includes('dialog_has_focus()') &&
-        border.includes('addTopChrome') && !border.includes('kelp-border-normal') &&
-        signals.includes('ext.prev_focused[1] = null') && signals.includes('on_active_workspace') &&
-        shell.includes('if (this.awaiting_first_restack) return;') && shell.includes('!actor.is_destroyed()') &&
-        !shell.includes('in_destruction') && ctrl.includes('cancel_drag_signal(this)') &&
-        !ma.includes('Node.stack_remove(ext.auto_tiler.forest'), 'guards');
+        border.includes('smart_border_hidden(win, this.ext)') && border.includes('addTopChrome') &&
+        !border.includes('kelp-border-normal') && signals.includes('ext.prev_focused[1] = null') &&
+        signals.includes('on_active_workspace') && shell.includes('if (this.awaiting_first_restack) return;') &&
+        shell.includes('!actor.is_destroyed()') && !shell.includes('in_destruction') &&
+        ctrl.includes('cancel_drag_signal(this)') && !ma.includes('Node.stack_remove(ext.auto_tiler.forest'), 'guards');
     const apply_at = keys.indexOf('this.wm.apply('), enable_at = keys.indexOf('this.enable(this.global)');
     assert(apply_at !== -1 && enable_at !== -1 && apply_at < enable_at &&
         keys.includes('if (!keybindings) this.wm.restore();') && keys.includes("'maximize': ['<Super>Up']") &&
@@ -213,7 +214,9 @@ function verify_source_guards(js_files) {
     assert(!cw.includes('focus_step(') && mt.includes('resolve_target(') && !xml.includes('show-title') &&
         shell.includes('is_always_on_all_workspaces()') && shell.includes('this.meta.minimized') &&
         shell.includes('this.ext.auto_tiler !== null') && cw.includes('layout_rows') && !cw.includes("'hide'") &&
-        !xml.includes("'<Super><Ctrl>Up'") && !xml.includes("'<Super><Ctrl>Down'"), 'seahorse core & gschema');
+        cw.includes('next_width_preset') && cw.includes('promote_to_master') && keys.includes("'cycle-column-width'") &&
+        keys.includes("'promote-to-master'") && !xml.includes("'<Super><Ctrl>Up'") &&
+        !xml.includes("'<Super><Ctrl>Down'"), 'seahorse core & gschema');
     const empty = /(?:^|\n)\s*(?:async\s+|static\s+|get\s+|set\s+)?[A-Za-z_$][\w$]*\s*\([^)]*\)\s*\{\s*\}/;
     for (const file of js_files) {
         const content = read_text(file);

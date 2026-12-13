@@ -16,7 +16,7 @@ export function settings_new_schema(schema) {
 }
 
 const BOOL_KEYS = Object.freeze(['active-hint', 'enable-shortcuts', 'mouse-cursor-follow',
-    'show-skip-taskbar', 'smart-gaps', 'snap-to-grid', 'stacking-with-mouse']);
+    'show-skip-taskbar', 'smart-border', 'smart-gaps', 'snap-to-grid', 'stacking-with-mouse']);
 
 const UINT_KEYS = Object.freeze(['active-hint-border-radius', 'active-hint-size', 'column-size',
     'gap-inner', 'gap-outer', 'log-level', 'max-window-width', 'mouse-cursor-focus-location', 'row-size']);
@@ -124,6 +124,7 @@ export class ExtensionSettings {
         try {
             this.set_tiling_mode('octopus');
             this.set_enable_shortcuts(true);
+            this.set_smart_border(false);
             this.set_smart_gaps(false);
             this.set_snap_to_grid(false);
             this.set_stacking_with_mouse(true);

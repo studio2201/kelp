@@ -119,10 +119,8 @@ export class Ext extends Ecs.World {
             [win.grab = false, cancel_drag_signal(this)];
             if (this.overlay) this.overlay.visible = false;
         }
-        if (this.tiler) {
-            if (Ecs.entity_eq(this.tiler.window, entity)) this.tiler.exit(this);
-            else if (Ecs.entity_eq(this.tiler.swap_window, entity)) this.tiler.swap_window = null;
-        }
+        if (this.tiler && Ecs.entity_eq(this.tiler.window, entity)) this.tiler.exit(this);
+        else if (this.tiler && Ecs.entity_eq(this.tiler.swap_window, entity)) this.tiler.swap_window = null;
         this.size_signals_unblock(win);
         this._remove_signal(win.restack_sig, true);
         win.restack_sig = null;
@@ -137,9 +135,11 @@ export class Ext extends Ecs.World {
 
     on_minimize(win) {
         if (!win.meta.minimized && is_on_active_workspace(win, this)) win.meta.get_compositor_private()?.show();
-        if (!this.auto_tiler) return;
-        if (win.meta.minimized) this.auto_tiler.detach_window(this, win.entity, true);
-        else if (win.is_tilable(this)) this.auto_tiler.auto_tile(this, win, false);
+        if (this.auto_tiler) {
+            if (win.meta.minimized) this.auto_tiler.detach_window(this, win.entity, true);
+            else if (win.is_tilable(this)) this.auto_tiler.auto_tile(this, win, false);
+        }
+        this.register_fn(() => this.show_border_on_focused());
     }
 
     on_window_changed(win) {
@@ -209,16 +209,19 @@ export class Ext extends Ecs.World {
     retile_workspace() {
         if (!this.auto_tiler) cascade_otter_windows(this);
         else this.auto_tiler.retile_all(this);
+        this.register_fn(() => this.show_border_on_focused());
     }
 
     reload_config() {
         this.conf.reload();
-        if (!this.auto_tiler) return;
-        for (const [, win] of this.windows.iter()) {
-            if (win.meta?.minimized) continue;
-            if (!win.is_tilable(this)) this.auto_tiler.detach_window(this, win.entity);
-            else if (!this.auto_tiler.attached.contains(win.entity)) this.auto_tiler.auto_tile(this, win, false);
+        if (this.auto_tiler) {
+            for (const [, win] of this.windows.iter()) {
+                if (win.meta?.minimized) continue;
+                if (!win.is_tilable(this)) this.auto_tiler.detach_window(this, win.entity);
+                else if (!this.auto_tiler.attached.contains(win.entity)) this.auto_tiler.auto_tile(this, win, false);
+            }
         }
+        this.show_border_on_focused();
     }
 
     exit_modes() {
@@ -243,10 +246,7 @@ export class Ext extends Ecs.World {
             this.delete_entity(ent);
         }
         this.id_map.clear();
-        for (const k of ['indicator', 'overlay', 'window_border', 'dialog_hint']) {
-            this[k]?.destroy();
-            this[k] = null;
-        }
+        for (const k of ['indicator', 'overlay', 'window_border', 'dialog_hint']) this[k] = (this[k]?.destroy(), null);
         this.settings?.destroy?.();
         Object.assign(this, { signals: [], events: null, tiler: null, keybindings: null, focus_selector: null });
         clear_regex_cache();

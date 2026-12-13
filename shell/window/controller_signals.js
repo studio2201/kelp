@@ -195,6 +195,7 @@ function attach_settings_signals(ext, connect) {
         set_gap_outer(ext, ext.settings.gap_outer());
         if (!ext._batch_retile) ext.retile_workspace();
     });
+    connect(s, 'changed::smart-border', () => ext.show_border_on_focused());
     connect(s, 'changed::smart-gaps', () => {
         ext.indicator?.smart_gaps?.setToggleState(ext.settings.smart_gaps());
         ext.retile_workspace();

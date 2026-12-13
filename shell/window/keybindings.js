@@ -6,7 +6,10 @@ import Meta from 'gi://Meta';
 import Shell from 'gi://Shell';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as log from '../../core/engine/ecs/events.js';
-import { focus_direction, move_window_to_monitor, move_window_to_workspace } from './controller_workspace.js';
+import {
+    cycle_column_width, focus_direction, move_window_to_monitor,
+    move_window_to_workspace, promote_to_master_action,
+} from './controller_workspace.js';
 
 const WM_SCHEMA = 'org.gnome.desktop.wm.keybindings';
 // Mutter keeps exactly one binding per (keycode, modifier) and re-indexes the
@@ -167,6 +170,8 @@ export class Keybindings {
             },
             'toggle-floating': () => ext.auto_tiler?.toggle_floating(ext),
             'toggle-tiling': () => ext.cycle_mode(),
+            'cycle-column-width': () => cycle_column_width(ext),
+            'promote-to-master': () => promote_to_master_action(ext),
             'toggle-stacking-global': () => ext.auto_tiler?.toggle_stacking(ext),
             'tile-move-left-global': () => ext.move_global(0),
             'tile-move-up-global': () => ext.move_global(1),

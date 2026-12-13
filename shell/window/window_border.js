@@ -4,7 +4,7 @@
 import Meta from 'gi://Meta';
 import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
-import { FocusPosition, hint_frame_rect, window_hint_visible } from '../../core/engine/geom/focus.js';
+import { FocusPosition, hint_frame_rect, on_active_workspace, window_hint_visible } from '../../core/engine/geom/focus.js';
 
 function hint_style(ext) {
     if (ext._hint_style === undefined) {
@@ -80,6 +80,25 @@ function dialog_has_focus() {
     return focused_dialog_panel() !== null;
 }
 
+function smart_border_hidden(win, ext) {
+    if (!ext.settings?.smart_border?.()) return false;
+    const mon = win.meta.get_monitor();
+    let count = 0;
+    for (const [, w] of ext.windows?.iter?.() ?? []) {
+        const meta = w?.meta;
+        if (!meta || meta.minimized || w.stack_Previously_hidden || meta.get_monitor() !== mon) continue;
+        if (!on_active_workspace(w, ext) || meta.get_window_type?.() !== Meta.WindowType.NORMAL) continue;
+        if (meta.is_attached_dialog?.() || meta.is_override_redirect?.() || meta.is_skip_taskbar?.()) continue;
+        const title = meta.get_title?.() ?? '';
+        if (title.startsWith('Desktop Icons ') || title.includes('@!')) continue;
+        const actor = meta.get_compositor_private?.();
+        if (!actor || actor.is_destroyed() || !actor.visible) continue;
+        count += 1;
+        if (count > 1) return false;
+    }
+    return true;
+}
+
 export function ui_group_rect(actor) {
     const [ax, ay] = actor.get_transformed_position();
     const [gx, gy] = Main.uiGroup.get_transformed_position();
@@ -114,7 +133,8 @@ export class WindowBorder {
             meta.minimized || meta.is_fullscreen() || meta.is_attached_dialog() ||
             meta.get_window_type() !== Meta.WindowType.NORMAL ||
             title.startsWith('Desktop Icons ') || title.includes('@!') ||
-            win.is_maximized() || (win.smart_gapped && this.ext.settings.smart_gaps())
+            win.is_maximized() || (win.smart_gapped && this.ext.settings.smart_gaps()) ||
+            smart_border_hidden(win, this.ext)
         ) {
             this.hide();
             return;

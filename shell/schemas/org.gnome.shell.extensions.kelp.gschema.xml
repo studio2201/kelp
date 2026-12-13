@@ -55,6 +55,11 @@
             <summary>Size of a row in the display grid</summary>
         </key>
 
+        <key type="b" name="smart-border">
+            <default>false</default>
+            <summary>Hide active window focus border when only one visible tiled window is on the monitor and active workspace</summary>
+        </key>
+
         <key type="b" name="smart-gaps">
             <default>false</default>
             <summary>Hide the outer gap when a tree contains only one window</summary>
@@ -196,6 +201,16 @@
         <key type="as" name="tile-orientation">
             <default><![CDATA[['<Super>o']]]></default>
             <summary>Toggle tiling orientation</summary>
+        </key>
+
+        <key type="as" name="cycle-column-width">
+            <default><![CDATA[['<Super>r']]]></default>
+            <summary>Cycle Seahorse column width preset (33%, 50%, 67%, 100%)</summary>
+        </key>
+
+        <key type="as" name="promote-to-master">
+            <default><![CDATA[['<Super><Shift>Return']]]></default>
+            <summary>Promote focused window to master slot or first column</summary>
         </key>
 
         <!-- Resize in normal direction -->

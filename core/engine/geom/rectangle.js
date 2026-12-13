@@ -171,3 +171,29 @@ export function shortest_side(origin, rect) {
         distance(origin, point_at(rect, Side.BOTTOM)),
     );
 }
+
+export const SEAHORSE_WIDTH_PRESETS = Object.freeze([1 / 3, 0.5, 2 / 3, 1.0]);
+
+export function next_width_preset(current_ratio) {
+    const r = Number(current_ratio);
+    if (!Number.isFinite(r) || r <= 0) return SEAHORSE_WIDTH_PRESETS[0];
+    for (let i = 0; i < SEAHORSE_WIDTH_PRESETS.length; i += 1) {
+        if (Math.abs(r - SEAHORSE_WIDTH_PRESETS[i]) <= 0.03) {
+            return SEAHORSE_WIDTH_PRESETS[(i + 1) % SEAHORSE_WIDTH_PRESETS.length];
+        }
+    }
+    for (let i = 0; i < SEAHORSE_WIDTH_PRESETS.length; i += 1) {
+        if (SEAHORSE_WIDTH_PRESETS[i] > r + 0.03) return SEAHORSE_WIDTH_PRESETS[i];
+    }
+    return SEAHORSE_WIDTH_PRESETS[0];
+}
+
+export function normalize_column_weights(weights, focus_idx, next_ratio) {
+    const n = weights.length;
+    if (n <= 1) return [1.0];
+    const clamped = weights.map((w) => Math.max(0.1, Math.min(12, w)));
+    if (focus_idx < 0 || focus_idx >= n) return clamped;
+    const other_sum = clamped.reduce((acc, w, i) => (i === focus_idx ? acc : acc + w), 0);
+    const scale = ((1 - next_ratio) * n) / Math.max(0.1, other_sum);
+    return clamped.map((w, i) => Math.max(0.1, Math.min(12, i === focus_idx ? next_ratio * n : w * scale)));
+}

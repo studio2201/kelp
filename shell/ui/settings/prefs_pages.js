@@ -3,6 +3,7 @@
 
 import Adw from 'gi://Adw';
 import Gtk from 'gi://Gtk';
+import { sync_geometry_across_suite } from './color.js';
 
 export const BORDER_PRESETS = Object.freeze([
     ['Gruvbox Amber', 'rgb(251,184,108)'],
@@ -40,6 +41,31 @@ export function make_combo_row(title, subtitle, items, active_idx, on_change) {
     return [row, row];
 }
 
+export function add_smart_border_row(group, settings) {
+    const [row, sw] = make_switch_row(
+        'Smart Focus Border',
+        'Hide the active focus border when only one visible tiled window is on the monitor',
+        settings.smart_border(),
+        (v) => settings.set_smart_border(v),
+    );
+    group.add(row);
+    return sw;
+}
+
+export function make_geometry_sync_row(settings) {
+    const row = new Adw.ActionRow({
+        title: 'Sync Border Geometry',
+        subtitle: 'Apply border width and corner radius across Studio 2201 extensions (Coral, Kelp, Reef, Seabed)',
+    });
+    const btn = new Gtk.Button({ label: 'Sync Border Geometry', valign: Gtk.Align.CENTER, css_classes: ['pill'] });
+    btn.connect('clicked', () => btn.set_label(
+        `Synced (${sync_geometry_across_suite(settings.active_hint_size(), settings.active_hint_border_radius())})`,
+    ));
+    row.add_suffix(btn);
+    row.activatable_widget = btn;
+    return [row, btn];
+}
+
 const SHORTCUT_GROUPS = Object.freeze([
     [
         'Tiling Mode &amp; Window Control',
@@ -59,6 +85,8 @@ const SHORTCUT_GROUPS = Object.freeze([
         [
             ['Toggle Split Orientation (Octopus) / Full-Width Column (Seahorse)', 'Super + O'],
             ['Toggle Tabbed Stack (Octopus) / Full-Width Column (Seahorse)', 'Super + S'],
+            ['Cycle Seahorse Column Width (33% → 50% → 67% → 100%)', 'Super + R'],
+            ['Promote Window to Master / First Column', 'Super + Shift + Enter'],
             ['Resize Column / Split Ratio (Inside Adjustment Mode)', 'Shift + Arrows / H J K L'],
             ['Scroll Seahorse Strip or Jump to Off-Screen Column', 'Top-Bar Scroll / 8px Edge Peek'],
         ],
@@ -158,7 +186,7 @@ export function build_shortcuts_page() {
     return page;
 }
 
-export function build_about_page(version_name = 'v2.8.11') {
+export function build_about_page(version_name = 'v3.0.0') {
     const page = new Adw.PreferencesPage({
         title: 'About & Support',
         icon_name: 'help-about-symbolic',
@@ -174,7 +202,7 @@ export function build_about_page(version_name = 'v2.8.11') {
         title: 'Kelp Release Version',
         subtitle: 'Zero-subprocess, zero-telemetry Wayland tiling extension for GNOME Shell',
     });
-    const clean_ver = String(version_name || '2.8.11').replace(/^v/, '');
+    const clean_ver = String(version_name || '3.0.0').replace(/^v/, '');
     ver_row.add_suffix(new Gtk.Label({
         label: `v${clean_ver}`, valign: Gtk.Align.CENTER, css_classes: ['monospace'],
     }));

@@ -10,8 +10,8 @@ import { format_rgba, parse_rgba, sync_color_across_suite } from './ui/settings/
 import { ExtensionSettings } from './ui/settings/gsettings.js';
 import { LOG_LEVELS } from '../core/engine/ecs/events.js';
 import {
-    BORDER_PRESETS, build_about_page, build_shortcuts_page,
-    make_combo_row, make_spin_row, make_switch_row,
+    BORDER_PRESETS, add_smart_border_row, build_about_page, build_shortcuts_page,
+    make_combo_row, make_geometry_sync_row, make_spin_row, make_switch_row,
 } from './ui/settings/prefs_pages.js';
 
 function bind_sync(ext_settings, keys, sync_fn, signals) {
@@ -168,7 +168,9 @@ function build_color_rows(group, settings) {
     sync_row.add_suffix(sync_btn);
     sync_row.activatable_widget = sync_btn;
     group.add(sync_row);
-    return { color_btn, preset_combo };
+    const [geo_row, geo_btn] = make_geometry_sync_row(settings);
+    group.add(geo_row);
+    return { color_btn, preset_combo, geo_btn };
 }
 
 function build_border_group(settings) {
@@ -177,14 +179,17 @@ function build_border_group(settings) {
     const [hint_row, hint_sw] = make_switch_row('Show Active Window Border',
         'Draw a high-contrast border around the focused window', settings.active_hint(), (v) => settings.set_active_hint(v));
     group.add(hint_row);
-    const { color_btn, preset_combo } = build_color_rows(group, settings);
+    const smart_sw = add_smart_border_row(group, settings);
+    const { color_btn, preset_combo, geo_btn } = build_color_rows(group, settings);
     const spins = add_rows(group, make_spin_row, [
         ['size_spin', 'Border Width (px)', 'Thickness of the active focus border (1–16 px)',
-            settings.active_hint_size(), 1, 16, 1, (v) => settings.set_active_hint_size(v)],
+            settings.active_hint_size(), 1, 16, 1, (v) => (settings.set_active_hint_size(v),
+                geo_btn.set_label('Sync Border Geometry'))],
         ['rad_spin', 'Border Corner Radius (px)', 'Corner rounding of the active border (0–32 px)',
-            settings.active_hint_border_radius(), 0, 32, 1, (v) => settings.set_active_hint_border_radius(v)],
+            settings.active_hint_border_radius(), 0, 32, 1, (v) => (settings.set_active_hint_border_radius(v),
+                geo_btn.set_label('Sync Border Geometry'))],
     ]);
-    return { group, hint_sw, ...spins, color_btn, preset_combo };
+    return { group, hint_sw, smart_sw, ...spins, color_btn, preset_combo };
 }
 
 function build_appearance_page(ext_settings, settings, signals) {
@@ -201,6 +206,7 @@ function build_appearance_page(ext_settings, settings, signals) {
     page.add(gap_group);
     const sync_ui = () => {
         if (border.hint_sw.active !== settings.active_hint()) border.hint_sw.active = settings.active_hint();
+        if (border.smart_sw.active !== settings.smart_border()) border.smart_sw.active = settings.smart_border();
         for (const [sp, get] of [[border.size_spin, () => settings.active_hint_size()],
             [border.rad_spin, () => settings.active_hint_border_radius()],
             [gaps.in_spin, () => settings.gap_inner()], [gaps.out_spin, () => settings.gap_outer()]]) {
@@ -211,7 +217,7 @@ function build_appearance_page(ext_settings, settings, signals) {
         const next_idx = match_preset(next_color), target_idx = next_idx >= 0 ? next_idx : BORDER_PRESETS.length;
         if (border.preset_combo.selected !== target_idx) border.preset_combo.selected = target_idx;
     };
-    bind_sync(ext_settings, ['active-hint', 'active-hint-size', 'active-hint-border-radius',
+    bind_sync(ext_settings, ['active-hint', 'smart-border', 'active-hint-size', 'active-hint-border-radius',
         'gap-inner', 'gap-outer', 'hint-color-rgba'], sync_ui, signals);
     return page;
 }

@@ -44,9 +44,7 @@ export class ShellWindow {
     }
 
     bind_window_events() {
-        const connect = (sig, cb) => {
-            this.window_signals.push(this.meta.connect(sig, cb));
-        };
+        const connect = (sig, cb) => this.window_signals.push(this.meta.connect(sig, cb));
         connect('size-changed', () => this.window_changed());
         connect('position-changed', () => this.window_changed());
         connect('workspace-changed', () => this.workspace_changed());
@@ -93,9 +91,7 @@ export class ShellWindow {
         return Boolean(actor && !actor.is_destroyed());
     }
 
-    is_maximized() {
-        return Boolean(this.meta.is_maximized());
-    }
+    is_maximized() { return Boolean(this.meta.is_maximized()); }
 
     is_tilable(ext) {
         if (ext.contains_tag(this.entity, 1) || this.meta.minimized || this.meta.is_always_on_all_workspaces()) {
@@ -213,17 +209,19 @@ export class ShellWindow {
         }
         this.target_rect = null;
         const mon = this.meta.get_monitor(), prev_mon = this.ext.monitors.get(this.entity)?.[0];
-        if (prev_mon !== undefined && mon !== prev_mon && !this.grab) {
+        const mon_moved = prev_mon !== undefined && mon !== prev_mon && !this.grab;
+        if (mon_moved) {
             this.ext.monitors.insert(this.entity, [mon, this.workspace_id()]);
             if (this.ext.auto_tiler && this.is_tilable(this.ext)) {
                 this.ext.auto_tiler.detach_window(this.ext, this.entity);
                 this.ext.auto_tiler.auto_tile(this.ext, this, false);
-                this.update_border_layout();
+                this.ext.show_border_on_focused();
                 return;
             }
         }
         this.ext.on_window_changed(this);
-        this.update_border_layout();
+        if (mon_moved) this.ext.show_border_on_focused();
+        else this.update_border_layout();
     }
 
     workspace_changed() {
@@ -235,7 +233,7 @@ export class ShellWindow {
                 this.ext.auto_tiler.auto_tile(this.ext, this, false);
             }
         }
-        if (!this.meta.minimized) this.update_border_layout();
+        if (!this.meta.minimized) this.ext.register_fn(() => this.ext.show_border_on_focused());
     }
 
     wm_class_changed() {
@@ -245,6 +243,7 @@ export class ShellWindow {
         else if (!this.ext.auto_tiler.attached.contains(this.entity) && !this.awaiting_first_restack) {
             this.ext.auto_tiler.auto_tile(this.ext, this, false);
         }
+        this.ext.register_fn(() => this.ext.show_border_on_focused());
     }
 
     destroy() {

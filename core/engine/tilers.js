@@ -46,7 +46,7 @@ export function toggle_floating_window(tiler, ext) {
         tiler.detach_window(ext, focused.entity);
         ext.add_tag(focused.entity, Ecs.Floating);
     }
-    ext.register_fn?.(() => focused.activate(true));
+    ext.register_fn?.(() => (focused.activate(true), ext.show_border_on_focused?.()));
 }
 
 export function cascade_otter_windows(ext, focused = ext.focus_window?.()) {
@@ -176,10 +176,7 @@ export function arrange_strip(tiler, ext, strip) {
     const vp = strip_viewport(tiler, ext, strip), y0 = vp.area.y + vp.outer;
     let any_fs = false;
     for (let i = vp.vis0; i <= vp.vis_end; i += 1) {
-        if (ext.windows.get(strip.cols[i])?.meta?.is_fullscreen?.()) {
-            any_fs = true;
-            break;
-        }
+        if (ext.windows.get(strip.cols[i])?.meta?.is_fullscreen?.() && (any_fs = true)) break;
     }
     ext.sync_seahorse_peeks?.(strip.id, any_fs ? null : {
         left: vp.has_left ? new Rectangle([vp.area.x + vp.outer, y0, vp.peek_w, vp.avail_h]) : null,
@@ -189,13 +186,13 @@ export function arrange_strip(tiler, ext, strip) {
     if (vp.single_view) strip.scroll = strip.active;
     const cols_avail_w = Math.max(64, vp.avail_w - vp.inner * (vp.vis_count - 1));
     let sum_w = 0, cur_x = vp.area.x + vp.outer + vp.peek_l;
-    for (let i = vp.vis0; i <= vp.vis_end; i += 1) sum_w += Math.max(0.35, Math.min(2.85, tiler._weight(strip.cols[i])));
+    for (let i = vp.vis0; i <= vp.vis_end; i += 1) sum_w += Math.max(0.1, Math.min(12, tiler._weight(strip.cols[i])));
     for (let i = 0; i < vp.n; i += 1) {
         const win = ext.windows.get(strip.cols[i]);
         if (!win) continue;
         win.smart_gapped = vp.single_view && vp.smart;
         if (i >= vp.vis0 && i <= vp.vis_end) {
-            const frac = Math.max(0.35, Math.min(2.85, tiler._weight(strip.cols[i]))) / Math.max(0.01, sum_w);
+            const frac = Math.max(0.1, Math.min(12, tiler._weight(strip.cols[i]))) / Math.max(0.01, sum_w);
             const col_w = Math.max(32, Math.floor(cols_avail_w * frac));
             if (is_on_active_workspace(win, ext)) tiler._show_actor(win, ext);
             else if (!tiler.overview_visible) tiler._hide_actor(win);
@@ -203,6 +200,7 @@ export function arrange_strip(tiler, ext, strip) {
             cur_x += col_w + vp.inner;
         } else if (!tiler.overview_visible) tiler._hide_actor(win);
     }
+    ext.register_fn?.(() => ext.show_border_on_focused?.());
 }
 
 export function ordered_tilable_windows(ext) {
@@ -233,7 +231,7 @@ export function resize_column(tiler, ext, delta, target_win = null) {
         tiler.full_width.delete(key);
         tiler.ratios.set(key, delta < 0 ? 1.8 : 1.0);
     } else {
-        tiler.ratios.set(key, Math.max(0.35, Math.min(2.85, tiler._weight(win.entity) + delta * 0.25)));
+        tiler.ratios.set(key, Math.max(0.1, Math.min(12, tiler._weight(win.entity) + delta * 0.25)));
     }
     tiler.arrange_strip(ext, tiler._strip(ext.workspace_id(win)));
     return true;

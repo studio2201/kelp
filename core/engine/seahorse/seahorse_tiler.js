@@ -113,9 +113,9 @@ export class SeahorseTiler {
         const frac = Math.max(0.15, Math.min(0.8, (win.rect?.()?.width ?? cols_avail / vp.vis_count) / cols_avail));
         let other_w = 0;
         for (let i = vp.vis0; i <= vp.vis_end; i += 1) {
-            if (!Ecs.entity_eq(strip.cols[i], win.entity)) other_w += this._weight(strip.cols[i]);
+            if (!Ecs.entity_eq(strip.cols[i], win.entity)) other_w += Math.max(0.1, Math.min(12, this._weight(strip.cols[i])));
         }
-        const ratio = Math.max(0.35, Math.min(2.85, (frac / (1 - frac)) * Math.max(0.35, other_w)));
+        const ratio = Math.max(0.1, Math.min(12, (frac / (1 - frac)) * Math.max(0.1, other_w)));
         this.ratios.set(this._entity_key(win.entity), ratio);
         this.arrange_strip(ext, strip);
     }
