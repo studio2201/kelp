@@ -74,7 +74,8 @@ export class ShellWindow {
     activate(move_mouse = true) {
         // Mutter asserts on raise/focus before a new window is in its stack;
         // the window is activated once 'restacked' has been seen.
-        if (this.awaiting_first_restack || !this.actor_exists()) return;
+        if (this.awaiting_first_restack) return;
+        if (!this.actor_exists()) return;
         const ext = this.ext;
         const ws = this.meta.get_workspace();
         this.meta.unminimize();
