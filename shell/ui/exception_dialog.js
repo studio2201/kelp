@@ -38,8 +38,9 @@ const SelectWindowDialog = GObject.registerClass(
                 key: Clutter.KEY_Escape,
             });
 
-            this.open();
-            if (select_cb) select_cb();
+            if (this.open()) {
+                if (select_cb) select_cb();
+            } else if (cancel_cb) cancel_cb();
         }
     },
 );
@@ -94,7 +95,7 @@ const OverviewDialog = GObject.registerClass(
                 key: Clutter.KEY_Escape,
             });
 
-            this.open();
+            if (!this.open() && cancel_cb) cancel_cb();
         }
 
         populate_rules() {

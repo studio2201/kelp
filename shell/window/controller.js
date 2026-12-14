@@ -232,11 +232,12 @@ export class Ext extends Ecs.World {
 
     destroy() {
         this.exit_modes();
+        this.indicator = (this.indicator?.destroy(), null);
         cancel_drag_signal(this);
         this.events?.stop();
         this.tiler?.disable();
         this.keybindings?.disable();
-        for (const [obj, sig] of this.signals) obj.disconnect(sig);
+        for (const [obj, sig] of this.signals) try { obj.disconnect(sig); } catch (_e) {}
         this._destroy_auto_tiler();
         this.clear_seahorse_peeks();
         Display.restore_edge_tiling(this);
@@ -246,7 +247,7 @@ export class Ext extends Ecs.World {
             this.delete_entity(ent);
         }
         this.id_map.clear();
-        for (const k of ['indicator', 'overlay', 'window_border', 'dialog_hint']) this[k] = (this[k]?.destroy(), null);
+        for (const k of ['overlay', 'window_border', 'dialog_hint']) this[k] = (this[k]?.destroy(), null);
         this.settings?.destroy?.();
         Object.assign(this, { signals: [], events: null, tiler: null, keybindings: null, focus_selector: null });
         clear_regex_cache();

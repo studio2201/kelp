@@ -187,12 +187,12 @@ export class Stack {
     }
 
     tab_disconnect(c) {
-        for (const s of c.signals) c.button.disconnect(s);
+        for (const s of c.signals) try { c.button.disconnect(s); } catch (_e) {}
         c.signals = [];
         const meta = c.meta ?? this.ext.windows.get(c.entity)?.meta;
         for (const key of ['window_changed', 'urgency_changed', 'attention_changed']) {
             if (!c[key]) continue;
-            if (meta) meta.disconnect(c[key]);
+            if (meta) try { meta.disconnect(c[key]); } catch (_e) {}
             c[key] = null;
         }
         c.meta = null;
