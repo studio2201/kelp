@@ -31,7 +31,7 @@ export const LOG_LEVELS = Object.freeze({
     DEBUG: 4,
 });
 
-// Mutable module-scoped severity threshold updated by `ExtensionSettings` or `KelpExtension`.
+// Mutable module-scoped severity threshold updated by `ExtensionSettings` or `TileExtension`.
 // Defaults to `ERROR` until configured by GSettings.
 let current_log_level = LOG_LEVELS.ERROR;
 
@@ -43,19 +43,19 @@ export function set_log_level(level) {
 
 export function error(text) {
     if (current_log_level >= LOG_LEVELS.ERROR) {
-        console.error(`[Kelp] [ERROR] ${text}`);
+        console.error(`[Tile] [ERROR] ${text}`);
     }
 }
 
 export function warn(text) {
     if (current_log_level >= LOG_LEVELS.WARN) {
-        console.warn(`[Kelp] [WARN] ${text}`);
+        console.warn(`[Tile] [WARN] ${text}`);
     }
 }
 
 export function debug(text) {
     if (current_log_level >= LOG_LEVELS.DEBUG) {
-        console.log(`[Kelp] [DEBUG] ${text}`);
+        console.log(`[Tile] [DEBUG] ${text}`);
     }
 }
 
@@ -95,7 +95,7 @@ export class GLibExecutor {
             this.#event_loop = null;
             return GLib.SOURCE_REMOVE;
         });
-        GLib.Source.set_name_by_id(this.#event_loop, '[kelp] wakeup-executor');
+        GLib.Source.set_name_by_id(this.#event_loop, '[tile] wakeup-executor');
     }
 
     send(event, run_fn) {

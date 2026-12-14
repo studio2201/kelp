@@ -1,8 +1,8 @@
-# AGENTS.md — Kelp Architectural Invariants & Engineering Standards
+# AGENTS.md — Tile Architectural Invariants & Engineering Standards
 
 ## 1. Global Engineering Philosophy
 
-Kelp (`kelp@studio2201.github.io`) is built on five uncompromising engineering pillars:
+Tile (`tile@studio2201.github.io`) is built on five uncompromising engineering pillars:
 
 1. **Linus Torvalds' "Good Taste"**: Eliminate special-case branching through clean data representation (generational ECS arenas, binary space partitioning trees, and immutable frozen enums).
 2. **UNIX Philosophy**: Each module ("page") does one thing well, composes cleanly via explicit imports, and avoids hidden global state.
@@ -44,14 +44,14 @@ Kelp (`kelp@studio2201.github.io`) is built on five uncompromising engineering p
 
 ### GNOME Shell Extension (`core/` + `shell/` — 30 JS pages across 2 domain trees)
 - **Root Entrypoints**:
-  - [`shell/extension.js`](shell/extension.js): `KelpExtension extends Extension` EGO lifecycle entrypoint.
-  - [`shell/prefs.js`](shell/prefs.js): `KelpPreferences extends ExtensionPreferences` GTK4 preferences UI.
+  - [`shell/extension.js`](shell/extension.js): `TileExtension extends Extension` EGO lifecycle entrypoint.
+  - [`shell/prefs.js`](shell/prefs.js): `TilePreferences extends ExtensionPreferences` GTK4 preferences UI.
 - **Engine (`core/engine/` + `shell/engine/` — 5 domain subdirectories)**:
   - `core/engine/ecs/`: [`world.js`](core/engine/ecs/world.js) (world + slot arena), [`events.js`](core/engine/ecs/events.js) (event tags, `Result`, logging, GLib event scheduler)
   - `core/engine/geom/`: [`rectangle.js`](core/engine/geom/rectangle.js) (bounding box, `Direction`, distance math, BSP drop-zone classification), [`focus.js`](core/engine/geom/focus.js) (focus selection, move/resize ops, active-hint predicates)
-  - `core/engine/octopus/`: [`octopus_tiler.js`](core/engine/octopus/octopus_tiler.js), [`octopus_drop.js`](core/engine/octopus/octopus_drop.js), [`forest.js`](core/engine/octopus/forest.js), [`forest_resize.js`](core/engine/octopus/forest_resize.js), [`fork.js`](core/engine/octopus/fork.js), [`node.js`](core/engine/octopus/node.js)
-  - `core/engine/seahorse/`: [`seahorse_tiler.js`](core/engine/seahorse/seahorse_tiler.js)
-  - [`tilers.js`](core/engine/tilers.js) (Otter floating/edge-snap engine + Seahorse column layout)
+  - `core/engine/grid/`: [`grid_tiler.js`](core/engine/grid/grid_tiler.js), [`grid_drop.js`](core/engine/grid/grid_drop.js), [`forest.js`](core/engine/grid/forest.js), [`forest_resize.js`](core/engine/grid/forest_resize.js), [`fork.js`](core/engine/grid/fork.js), [`node.js`](core/engine/grid/node.js)
+  - `core/engine/strip/`: [`strip_tiler.js`](core/engine/strip/strip_tiler.js)
+  - [`tilers.js`](core/engine/tilers.js) (Float floating/edge-snap engine + Strip column layout)
   - `shell/engine/modal/`: [`modal_tiler.js`](shell/engine/modal/modal_tiler.js), [`modal_actions.js`](shell/engine/modal/modal_actions.js)
 - **Window Management (`shell/window/`)**:
   - [`controller.js`](shell/window/controller.js), [`controller_signals.js`](shell/window/controller_signals.js), [`controller_display.js`](shell/window/controller_display.js), [`controller_workspace.js`](shell/window/controller_workspace.js) (workspace queries, directional focus, monitor/workspace moves, tiling-mode switch), [`shell_window.js`](shell/window/shell_window.js), [`window_border.js`](shell/window/window_border.js), [`keybindings.js`](shell/window/keybindings.js) (shortcuts + stock accelerator overrides)

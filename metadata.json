@@ -1,10 +1,10 @@
 {
-    "name": "Studio 2201: Kelp (Auto-Tiler)",
+    "name": "Studio 2201: Tile (Auto-Tiler)",
     "description": "Hardened, zero-subprocess Wayland binary-tree auto-tiling and window stacking extension for GNOME Shell, with Hyprland-style directional navigation and active window borders.\n\nDerived from System76 Pop Shell (GPL-3.0-or-later).",
-    "uuid": "kelp@studio2201.github.io",
-    "url": "https://github.com/studio2201/kelp",
-    "settings-schema": "org.gnome.shell.extensions.kelp",
-    "gettext-domain": "kelp@studio2201.github.io",
+    "uuid": "tile@studio2201.github.io",
+    "url": "https://github.com/studio2201/tile",
+    "settings-schema": "org.gnome.shell.extensions.tile",
+    "gettext-domain": "tile@studio2201.github.io",
     "version-name": "3.0.0",
     "shell-version": [
         "51"

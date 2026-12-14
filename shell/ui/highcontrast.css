@@ -1,22 +1,22 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* Kelp high-contrast compositor stylesheet for accessibility compliance. */
+/* Tile high-contrast compositor stylesheet for accessibility compliance. */
 
-.kelp-active-hint {
+.tile-active-hint {
     border-style: solid;
     border-color: #ffffff;
 }
 
-.kelp-overlay {
+.tile-overlay {
     background-color: rgba(255, 255, 255, 0.25);
     border: 2px solid #ffffff;
     border-radius: 4px;
 }
 
-.kelp-stack {
+.tile-stack {
     spacing: 2px;
 }
 
-.kelp-tab {
+.tile-tab {
     border-radius: 4px 4px 0px 0px;
     padding: 2px 8px;
     margin: 0px;
@@ -24,45 +24,45 @@
     border: 1px solid #ffffff;
 }
 
-.kelp-tab-inactive {
+.tile-tab-inactive {
     background-color: #000000;
     color: #ffffff;
 }
 
-.kelp-tab-active {
+.tile-tab-active {
     background-color: #ffffff;
     color: #000000;
 }
 
-.kelp-tab-urgent {
+.tile-tab-urgent {
     background-color: #712600;
     color: #ffffff;
 }
 
-.kelp-entry {
+.tile-entry {
     width: 3.5em;
     min-height: 1.5em;
     margin: 0 4px;
 }
 
-.kelp-button {
+.tile-button {
     padding: 4px 10px;
 }
 
-.kelp-exceptions {
+.tile-exceptions {
     min-width: 460px;
 }
 
-.kelp-exceptions-scroll {
+.tile-exceptions-scroll {
     max-height: 360px;
     margin-top: 8px;
 }
 
-.kelp-exceptions-list {
+.tile-exceptions-list {
     spacing: 6px;
 }
 
-.kelp-seahorse-peek {
+.tile-strip-peek {
     background-color: rgba(255, 255, 255, 0.35);
     border: 2px solid #ffffff;
     border-radius: 2px;

@@ -7,9 +7,9 @@ import { sync_geometry_across_suite } from './color.js';
 
 export const BORDER_PRESETS = Object.freeze([
     ['Gruvbox Amber', 'rgb(251,184,108)'],
-    ['Kelp Emerald', 'rgb(46,194,126)'],
+    ['Tile Emerald', 'rgb(46,194,126)'],
     ['Ocean Cyan', 'rgb(106,215,225)'],
-    ['Coral Red', 'rgb(255,0,0)'],
+    ['Grid Red', 'rgb(255,0,0)'],
 ]);
 
 export function make_switch_row(title, subtitle, active, on_toggle) {
@@ -55,7 +55,7 @@ export function add_smart_border_row(group, settings) {
 export function make_geometry_sync_row(settings) {
     const row = new Adw.ActionRow({
         title: 'Sync Border Geometry',
-        subtitle: 'Apply border width and corner radius across Studio 2201 extensions (Coral, Kelp, Reef, Seabed)',
+        subtitle: 'Apply border width and corner radius across Studio 2201 extensions (Grid, Tile, Dock, Desk)',
     });
     const btn = new Gtk.Button({ label: 'Sync Border Geometry', valign: Gtk.Align.CENTER, css_classes: ['pill'] });
     btn.connect('clicked', () => btn.set_label(
@@ -69,26 +69,26 @@ export function make_geometry_sync_row(settings) {
 const SHORTCUT_GROUPS = Object.freeze([
     [
         'Tiling Mode &amp; Window Control',
-        'Switch between Kelp layout engines and control tiled or floating windows',
+        'Switch between Tile layout engines and control tiled or floating windows',
         [
-            ['Cycle Tiling Mode (Octopus → Seahorse → Otter)', 'Super + Y'],
+            ['Cycle Tiling Mode (Grid → Strip → Float)', 'Super + Y'],
             ['Focus Window (Left / Down / Up / Right)', 'Super + Arrows / H J K'],
-            ['Move Window / Swap Column / Snap Otter Edge', 'Ctrl/Shift + Super + Arrows / H J K L'],
+            ['Move Window / Swap Column / Snap Float Edge', 'Ctrl/Shift + Super + Arrows / H J K L'],
             ['Toggle Floating Exception on Window', 'Super + G'],
             ['Interactive Adjustment Mode (Move / Resize)', 'Super + Enter'],
             ['Toggle Maximize / Close Focused Window', 'Super + M  /  Super + Q'],
         ],
     ],
     [
-        'Seahorse Strip &amp; Octopus Stack',
-        'Column width cycling in Seahorse and tabbed window stacking in Octopus',
+        'Strip Strip &amp; Grid Stack',
+        'Column width cycling in Strip and tabbed window stacking in Grid',
         [
-            ['Toggle Split Orientation (Octopus) / Full-Width Column (Seahorse)', 'Super + O'],
-            ['Toggle Tabbed Stack (Octopus) / Full-Width Column (Seahorse)', 'Super + S'],
-            ['Cycle Seahorse Column Width (33% → 50% → 67% → 100%)', 'Super + R'],
+            ['Toggle Split Orientation (Grid) / Full-Width Column (Strip)', 'Super + O'],
+            ['Toggle Tabbed Stack (Grid) / Full-Width Column (Strip)', 'Super + S'],
+            ['Cycle Strip Column Width (33% → 50% → 67% → 100%)', 'Super + R'],
             ['Promote Window to Master / First Column', 'Super + Shift + Enter'],
             ['Resize Column / Split Ratio (Inside Adjustment Mode)', 'Shift + Arrows / H J K L'],
-            ['Scroll Seahorse Strip or Jump to Off-Screen Column', 'Top-Bar Scroll / 8px Edge Peek'],
+            ['Scroll Strip Strip or Jump to Off-Screen Column', 'Top-Bar Scroll / 8px Edge Peek'],
         ],
     ],
     [
@@ -105,16 +105,16 @@ const SHORTCUT_GROUPS = Object.freeze([
 const SUPPORT_LINKS = Object.freeze([
     [
         'GNOME Extensions Page (extensions.gnome.org)',
-        'Install, rate, or review Kelp on the official GNOME Extensions portal',
+        'Install, rate, or review Tile on the official GNOME Extensions portal',
         'GNOME Extensions',
-        'https://extensions.gnome.org/extension/11479/kelp/',
+        'https://extensions.gnome.org/extension/11479/tile/',
         null,
     ],
     [
-        'Star Kelp on GitHub',
-        'Star studio2201/kelp to help other GNOME &amp; Linux users discover Kelp',
+        'Star Tile on GitHub',
+        'Star studio2201/tile to help other GNOME &amp; Linux users discover Tile',
         'Star on GitHub',
-        'https://github.com/studio2201/kelp',
+        'https://github.com/studio2201/tile',
         null,
     ],
     [
@@ -122,20 +122,20 @@ const SUPPORT_LINKS = Object.freeze([
         "Skip the coffee — 100% of sponsorships go toward my daughter's college &amp; future fund",
         'Tuition, Not Coffee',
         'https://ubermetroid.github.io/tuition-not-coffee',
-        'https://github.com/studio2201/kelp',
+        'https://github.com/studio2201/tile',
     ],
     [
         'Project Website &amp; Documentation',
         'Explore the interactive mode guide, architecture overview, and shortcut reference',
         'Open Website',
-        'https://studio2201.github.io/kelp/',
+        'https://studio2201.github.io/tile/',
         null,
     ],
     [
         'Report an Issue or Request a Feature',
         'Found a bug or window exception rule to add? Open an issue on GitHub',
         'Report Issue',
-        'https://github.com/studio2201/kelp/issues',
+        'https://github.com/studio2201/tile/issues',
         null,
     ],
 ]);
@@ -193,13 +193,13 @@ export function build_about_page(version_name = 'v3.0.0') {
     });
 
     const header_group = new Adw.PreferencesGroup({
-        title: 'Kelp — Wayland Auto-Tiling for GNOME 51',
-        description: 'Three instant layout modes: Octopus (2D Binary Space Partition), ' +
-            'Seahorse (Niri/PaperWM Scrolling Column Strip), and Otter (Manual Floating &amp; Snap).',
+        title: 'Tile — Wayland Auto-Tiling for GNOME 51',
+        description: 'Three instant layout modes: Grid (2D Binary Space Partition), ' +
+            'Strip (Niri/PaperWM Scrolling Column Strip), and Float (Manual Floating &amp; Snap).',
     });
 
     const ver_row = new Adw.ActionRow({
-        title: 'Kelp Release Version',
+        title: 'Tile Release Version',
         subtitle: 'Zero-subprocess, zero-telemetry Wayland tiling extension for GNOME Shell',
     });
     const clean_ver = String(version_name || '3.0.0').replace(/^v/, '');
@@ -220,7 +220,7 @@ export function build_about_page(version_name = 'v3.0.0') {
 
     const support_group = new Adw.PreferencesGroup({
         title: 'Support &amp; Community',
-        description: 'If Kelp improves your daily workflow, starring the repository or sponsoring ' +
+        description: 'If Tile improves your daily workflow, starring the repository or sponsoring ' +
             'development helps keep GNOME 51 support fast and rock-solid.',
     });
     for (const [title, subtitle, label, url, fallback] of SUPPORT_LINKS) {

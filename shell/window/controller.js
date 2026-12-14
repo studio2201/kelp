@@ -6,10 +6,10 @@ import * as Ecs from '../../core/engine/ecs/world.js';
 import * as log from '../../core/engine/ecs/events.js';
 import { FocusSelector } from '../../core/engine/geom/focus.js';
 import { ModalTiler } from '../engine/modal/modal_tiler.js';
-import { Forest } from '../../core/engine/octopus/forest.js';
-import { OctopusTiler } from '../../core/engine/octopus/octopus_tiler.js';
-import { cascade_otter_windows, is_on_active_workspace } from '../../core/engine/tilers.js';
-import { SeahorseTiler } from '../../core/engine/seahorse/seahorse_tiler.js';
+import { Forest } from '../../core/engine/grid/forest.js';
+import { GridTiler } from '../../core/engine/grid/grid_tiler.js';
+import { cascade_float_windows, is_on_active_workspace } from '../../core/engine/tilers.js';
+import { StripTiler } from '../../core/engine/strip/strip_tiler.js';
 import { ExtensionSettings, TILING_MODES } from '../ui/settings/gsettings.js';
 import { Config, clear_regex_cache } from '../../core/ui/settings/float_rules.js';
 import { Indicator } from '../ui/panel_indicator.js';
@@ -34,14 +34,14 @@ export class Ext extends Ecs.World {
             grab_op: null, _started: false, dialog_hint: new DialogHint(this), window_border: new WindowBorder(this),
             current_style: null, _current_style_name: null, _hint_style: undefined, _last_accent_key: undefined,
             _batch_retile: false, focus_selector: new FocusSelector(), _switching_mode: false,
-            overlay: new St.BoxLayout({ style_class: 'kelp-overlay', visible: false }),
+            overlay: new St.BoxLayout({ style_class: 'tile-overlay', visible: false }),
         });
         try {
             global.window_group.add_child(this.overlay);
             Display.update_scale(this);
             Display.load_theme(this);
             const mode = this.settings.tiling_mode();
-            Display.set_edge_tiling(this, mode === 'otter');
+            Display.set_edge_tiling(this, mode === 'float');
             Object.assign(this, {
                 events: new log.GLibExecutor(), tiler: new ModalTiler(this), mode,
                 auto_tiler: this._create_tiler_for_mode(mode), keybindings: new Keybindings(this).sync(this),
@@ -56,13 +56,13 @@ export class Ext extends Ecs.World {
         }
     }
     _create_tiler_for_mode(mode) {
-        if (mode === 'octopus') {
+        if (mode === 'grid') {
             const f = new Forest()
                 .connect_on_attach((p, c) => this.auto_tiler?.attached.insert(c, p))
                 .connect_on_detach((c) => this.auto_tiler?.attached.remove(c));
-            return new OctopusTiler(f, this.register_storage());
+            return new GridTiler(f, this.register_storage());
         }
-        return mode === 'seahorse' ? new SeahorseTiler(this.register_storage()) : null;
+        return mode === 'strip' ? new StripTiler(this.register_storage()) : null;
     }
     _destroy_auto_tiler() {
         if (!this.auto_tiler) return;
@@ -177,8 +177,8 @@ export class Ext extends Ecs.World {
     set_mode(mode) { Workspace.switch_mode(this, mode); }
     make_stack(active_entity, workspace, monitor = 0) { return new Stack(this, active_entity, workspace, monitor); }
     unload_theme() { Display.unload_theme(this); }
-    sync_seahorse_peeks(id, rects) { Display.sync_seahorse_peeks(this, id, rects); }
-    clear_seahorse_peeks() { Display.clear_seahorse_peeks(this); }
+    sync_strip_peeks(id, rects) { Display.sync_strip_peeks(this, id, rects); }
+    clear_strip_peeks() { Display.clear_strip_peeks(this); }
 
     invalidate_hint_style() { this._hint_style = undefined; }
     hide_all_borders() {
@@ -201,7 +201,7 @@ export class Ext extends Ecs.World {
     move_global(dir) { Workspace.move_global(this, dir); }
 
     retile_workspace() {
-        if (!this.auto_tiler) cascade_otter_windows(this);
+        if (!this.auto_tiler) cascade_float_windows(this);
         else this.auto_tiler.retile_all(this);
         this.register_fn(() => this.show_border_on_focused());
     }
@@ -239,7 +239,7 @@ export class Ext extends Ecs.World {
             }
         }
         this._destroy_auto_tiler();
-        this.clear_seahorse_peeks();
+        this.clear_strip_peeks();
         Display.restore_edge_tiling(this);
         for (const [ent, win] of this.windows.iter()) {
             if (!win.meta?.minimized) win.meta?.get_compositor_private?.()?.show?.();

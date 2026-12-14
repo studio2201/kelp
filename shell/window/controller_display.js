@@ -15,8 +15,8 @@ export function sync_accent_styles(ext, force = false) {
     ext._last_accent_key = accent_key;
     if (hc) {
         if (ext.overlay) ext.overlay.style = null;
-        if (ext.seahorse_peeks) {
-            for (const p of ext.seahorse_peeks.values()) {
+        if (ext.strip_peeks) {
+            for (const p of ext.strip_peeks.values()) {
                 if (p.left) p.left.style = null;
                 if (p.right) p.right.style = null;
             }
@@ -28,10 +28,10 @@ export function sync_accent_styles(ext, force = false) {
         ext.overlay.style = `background-color: rgba(${c.red}, ${c.green}, ${c.blue}, 0.25); ` +
             `border: 2px solid rgba(${c.red}, ${c.green}, ${c.blue}, 0.85);`;
     }
-    if (ext.seahorse_peeks) {
+    if (ext.strip_peeks) {
         const peek_css = `background-color: rgba(${c.red}, ${c.green}, ${c.blue}, 0.24); ` +
             `border: 2px solid rgba(${c.red}, ${c.green}, ${c.blue}, 0.78);`;
-        for (const p of ext.seahorse_peeks.values()) {
+        for (const p of ext.strip_peeks.values()) {
             if (p.left) p.left.style = peek_css;
             if (p.right) p.right.style = peek_css;
         }
@@ -75,7 +75,7 @@ export function update_display_configuration(ext, workareas_only) {
         }
         return;
     }
-    if (ext.auto_tiler.is_seahorse) {
+    if (ext.auto_tiler.is_strip) {
         ext.auto_tiler.retile_all(ext);
         return;
     }
@@ -98,33 +98,33 @@ export function restore_edge_tiling(ext) {
     if (ext.saved_edge_tiling !== undefined && m) m.set_boolean('edge-tiling', Boolean(ext.saved_edge_tiling));
 }
 
-export function clear_seahorse_peeks(ext) {
-    if (!ext.seahorse_peeks) return;
-    for (const pair of ext.seahorse_peeks.values()) {
+export function clear_strip_peeks(ext) {
+    if (!ext.strip_peeks) return;
+    for (const pair of ext.strip_peeks.values()) {
         pair.left?.destroy?.();
         pair.right?.destroy?.();
     }
-    ext.seahorse_peeks.clear();
+    ext.strip_peeks.clear();
 }
 
-export function sync_seahorse_peeks(ext, strip_id, rects) {
-    if (!ext.seahorse_peeks) ext.seahorse_peeks = new Map();
+export function sync_strip_peeks(ext, strip_id, rects) {
+    if (!ext.strip_peeks) ext.strip_peeks = new Map();
     const key = `${strip_id[0]}:${strip_id[1]}`;
     const active = strip_id[1] === ext.active_workspace() || ext.should_ignore_workspace(strip_id[0]);
     const has_fs = global.display.get_monitor_in_fullscreen(strip_id[0]);
     if (!rects || !active || has_fs || (!rects.left && !rects.right)) {
-        const old = ext.seahorse_peeks.get(key);
+        const old = ext.strip_peeks.get(key);
         if (old) {
             old.left?.destroy?.();
             old.right?.destroy?.();
-            ext.seahorse_peeks.delete(key);
+            ext.strip_peeks.delete(key);
         }
         return;
     }
-    let pair = ext.seahorse_peeks.get(key), created = false;
+    let pair = ext.strip_peeks.get(key), created = false;
     if (!pair) {
         pair = { left: null, right: null };
-        ext.seahorse_peeks.set(key, pair);
+        ext.strip_peeks.set(key, pair);
     }
     for (const [side, delta] of [['left', -1], ['right', 1]]) {
         const r = rects[side];
@@ -137,7 +137,7 @@ export function sync_seahorse_peeks(ext, strip_id, rects) {
         }
         if (!pair[side]) {
             const btn = new St.Button({
-                style_class: 'kelp-seahorse-peek',
+                style_class: 'tile-strip-peek',
                 reactive: true,
                 can_focus: false,
             });

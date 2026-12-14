@@ -10,21 +10,21 @@ import { Config, DEFAULT_RULES, MAX_CONFIG_BYTES } from '../core/ui/settings/flo
 import { FocusSelector, Movement, cursor_rect } from '../core/engine/geom/focus.js';
 import { GLibExecutor, MAX_EVENTS_PER_TICK } from '../core/engine/ecs/events.js';
 import * as Ecs from '../core/engine/ecs/world.js';
-import { Orientation, Rectangle, SEAHORSE_WIDTH_PRESETS, next_width_preset,
+import { Orientation, Rectangle, STRIP_WIDTH_PRESETS, next_width_preset,
     normalize_column_weights } from '../core/engine/geom/rectangle.js';
-import { Fork } from '../core/engine/octopus/fork.js';
-import { Forest } from '../core/engine/octopus/forest.js';
-import { OctopusTiler } from '../core/engine/octopus/octopus_tiler.js';
-import { drag_overlay_rect } from '../core/engine/octopus/octopus_drop.js';
-import { Node } from '../core/engine/octopus/node.js';
+import { Fork } from '../core/engine/grid/fork.js';
+import { Forest } from '../core/engine/grid/forest.js';
+import { GridTiler } from '../core/engine/grid/grid_tiler.js';
+import { drag_overlay_rect } from '../core/engine/grid/grid_drop.js';
+import { Node } from '../core/engine/grid/node.js';
 import * as Tilers from '../core/engine/tilers.js';
-import { SeahorseTiler, focus_in_strip, resolve_target } from '../core/engine/seahorse/seahorse_tiler.js';
-import { promote_to_master, resize_fork_in_forest } from '../core/engine/octopus/forest_resize.js';
+import { StripTiler, focus_in_strip, resolve_target } from '../core/engine/strip/strip_tiler.js';
+import { promote_to_master, resize_fork_in_forest } from '../core/engine/grid/forest_resize.js';
 const REPO_ROOT = Gio.File.new_for_uri(import.meta.url).get_parent().get_parent().get_path();
 function assert(cond, msg) { if (!cond) throw new Error(`Verification failed: ${msg}`); }
 function verify_settings_suite() {
-    const [tmp, xml, k] = [GLib.dir_make_tmp('kelp-verify-XXXXXX'), 'org.gnome.shell.extensions.kelp.gschema.xml',
-        'kelp@studio2201.github.io'], p = (...a) => GLib.build_filenamev([tmp, ...a]),
+    const [tmp, xml, k] = [GLib.dir_make_tmp('tile-verify-XXXXXX'), 'org.gnome.shell.extensions.tile.gschema.xml',
+        'tile@studio2201.github.io'], p = (...a) => GLib.build_filenamev([tmp, ...a]),
         gf = (x) => Gio.File.new_for_path(x), cp = (a, b) => gf(a).copy(gf(b), Gio.FileCopyFlags.OVERWRITE, null, null),
         [sdir, scomp] = [p(k, 'schemas'), p(k, 'schemas', 'gschemas.compiled')];
     try {
@@ -32,7 +32,7 @@ function verify_settings_suite() {
             .new(['glib-compile-schemas', tmp], Gio.SubprocessFlags.NONE).wait_check(null), 'compile')];
         const mem = Gio.memory_settings_backend_new(), gs = new Gio.Settings({ settings_schema: Gio.SettingsSchemaSource
             .new_from_directory(tmp, Gio.SettingsSchemaSource.get_default(), false)
-            .lookup('org.gnome.shell.extensions.kelp', true), backend: mem }),
+            .lookup('org.gnome.shell.extensions.tile', true), backend: mem }),
             s = (gs.set_strv('focus-right', ['<Super>Right', '<Super>KP_Right', '<Super>l']),
                 GLib.mkdir_with_parents(sdir, 0o755), cp(p('gschemas.compiled'), scomp), new ExtensionSettings(gs)),
             c2 = new Config(s), g0 = c2.gen, dc = new Config(), fl = (a, b = '') => dc.window_shall_float(a, b);
@@ -40,12 +40,12 @@ function verify_settings_suite() {
             sync_color_across_suite('#6ad7e1', tmp, mem) === 1 && s.hint_color_rgba() === 'rgba(106, 215, 225, 1)' &&
             sync_geometry_across_suite(99, 99, tmp, mem) === 1 && s.active_hint_size() === 16 &&
             s.active_hint_border_radius() === 32 && sync_geometry_across_suite(4, 10, tmp, mem) === 1 &&
-            s.active_hint_size() === 4 && s.active_hint_border_radius() === 10 && s.tiling_mode() === 'octopus' &&
+            s.active_hint_size() === 4 && s.active_hint_border_radius() === 10 && s.tiling_mode() === 'grid' &&
             TILING_MODES.length === 3 && BORDER_PRESETS.length === 4 && !s.smart_border() &&
             (s.set_smart_border(true), s.smart_border()), 'suite sync'), s.set_hint_color_rgba('rgb(255,0,0)'),
-            assert([['seahorse', true], ['otter', false]].every(([m, d]) =>
+            assert([['strip', true], ['float', false]].every(([m, d]) =>
                 (s.set_tiling_mode(m), s.tiling_mode() === m && s.tile_by_default() === d)), 'mode sync')];
-        const restored = (s.set_tile_by_default(true), s.set_active_hint_size(5), s.tiling_mode() === 'octopus' &&
+        const restored = (s.set_tile_by_default(true), s.set_active_hint_size(5), s.tiling_mode() === 'grid' &&
             s.active_hint_size() === 5), cfg = (s.reset_defaults(),
             Config.from_json('{"__proto__":{"polluted":true},"float":[{"class":"test","__proto__":{"x":1}}]}'));
         [c2.toggle_system_exception('steam', undefined, true), assert(restored && cfg.kind === 1 &&
@@ -84,13 +84,13 @@ function verify_core_utils(w, eq = (a, b) => Math.abs(a - b) < 1e-6) {
             { entity: e_reused }) === null && count === total && fifo_ok && picked === c1 && calls.every((n) => n === 1) &&
         parse_rgba(null).red === 255 && parse_rgba('rgb(300,0,0)').red === 255 && cursor_rect().x === 42 &&
         is_dark_rgba({ red: 0, green: 0, blue: 0, alpha: 1 }) && typeof resize_fork_in_forest === 'function' &&
-        !is_dark_rgba({ red: 255, green: 255, blue: 255, alpha: 1 }) && SEAHORSE_WIDTH_PRESETS.length === 4 &&
+        !is_dark_rgba({ red: 255, green: 255, blue: 255, alpha: 1 }) && STRIP_WIDTH_PRESETS.length === 4 &&
         [[1 / 3, 0.5], [0.35, 0.5], [0.5, 2 / 3], [0.67, 1.0], [1.0, 1 / 3], [0.42, 0.5], [NaN, 1 / 3]]
             .every(([a, b]) => eq(next_width_preset(a), b))), 'core, exec'); }
     finally { globalThis.global = prev_g; }
 }
 function make_tiler_env(w) {
-    const env = { w, sh: new SeahorseTiler(w.register_storage()), f: null, cur_x: 100, active_ws: 0, tags: new Set(),
+    const env = { w, sh: new StripTiler(w.register_storage()), f: null, cur_x: 100, active_ws: 0, tags: new Set(),
         blocked_moves: 0, last_peeks: null, windows: w.register_storage(), monitors: w.register_storage() };
     [Object.assign(w, { windows: env.windows, monitors: env.monitors }),
         env.e = [0, 1, 2, 3, 4].map(() => w.create_entity()), env.g = (ent) => w.windows.get(ent)];
@@ -107,13 +107,13 @@ function make_tiler_env(w) {
         active_workspace: () => env.active_ws, cursor_status: () => [{ x: env.cur_x, y: 100 }, 0],
         workspace_id: (win) => win?.ws ?? [0, env.active_ws], focus_window: () => env.f, on_focused: (nw) => (env.f = nw),
         monitor_work_area: () => new Rectangle([0, 0, 1000, 500]), register_fn: (cb) => cb(), windows_at_pointer: () => [],
-        show_border_on_focused: () => {}, size_signals_unblock: () => {}, clear_seahorse_peeks: () => (env.last_peeks = null),
-        size_signals_block: () => (env.blocked_moves += 1), sync_seahorse_peeks: (_id, p) => (env.last_peeks = p),
+        show_border_on_focused: () => {}, size_signals_unblock: () => {}, clear_strip_peeks: () => (env.last_peeks = null),
+        size_signals_block: () => (env.blocked_moves += 1), sync_strip_peeks: (_id, p) => (env.last_peeks = p),
         contains_tag: (e, t) => env.tags.has(`${e[0]}:${t}`), add_tag: (e, t) => env.tags.add(`${e[0]}:${t}`),
         delete_tag: (e, t) => env.tags.delete(`${e[0]}:${t}`) };
     env.e.forEach((ent) => (w.windows.insert(ent, env.mk(ent)), w.monitors.insert(ent, [0, 0])));
     return env; }
-function verify_seahorse_strip(env) {
+function verify_strip_strip(env) {
     const { w, sh, fake_ext, g } = env, [e1, e2, e3, e4, e5] = env.e, st = sh._strip([0, 0]),
         vis = (...es) => es.every((e) => g(e).shown),
         peek = (s0, d, tg, sc) => (env.f = g(s0), sh.focus_step(fake_ext, d, true), env.f === g(tg) && st.scroll === sc);
@@ -128,10 +128,10 @@ function verify_seahorse_strip(env) {
         sh.destroy(fake_ext), sh.auto_tile(fake_ext, Object.assign(g(e3), { ws: [0, 2] }), false), sh.destroy(fake_ext),
         assert(!g(e3).shown, 'destroy ws'), g(e3).ws = [0, 0], g(e4).meta.minimized = true, w.delete_entity(e5),
         g(e1).floating_rect = new Rectangle([0, 0, 1000, 500]), g(e2).floating_rect = new Rectangle([2, 2, 996, 496]),
-        Tilers.cascade_otter_windows(fake_ext, (env.f = g(e2))), assert(Tilers.is_full_work_area_rect(
+        Tilers.cascade_float_windows(fake_ext, (env.f = g(e2))), assert(Tilers.is_full_work_area_rect(
             new Rectangle([2, 2, 996, 496]), new Rectangle([0, 0, 1000, 500]), 2) &&
-            env.f.rect().x > g(e1).rect().x, 'otter cascade'), Tilers.snap_otter_window(fake_ext, 0)]; }
-function verify_seahorse_rest(env) {
+            env.f.rect().x > g(e1).rect().x, 'float cascade'), Tilers.snap_float_window(fake_ext, 0)]; }
+function verify_strip_rest(env) {
     const { w, sh, fake_ext, g } = env, [e1, e2, e3, e4] = env.e, strip = sh._strip([0, 0]);
     for (const ent of [e1, e2, e3]) sh.auto_tile(fake_ext, g(ent), false);
     [fake_ext.auto_tiler = sh, env.f = g(e2), sh.move_step(fake_ext, -1, resolve_target(fake_ext, g(e1))),
@@ -139,7 +139,7 @@ function verify_seahorse_rest(env) {
             !sh.move_step(fake_ext, -1, g(e2)) && !focus_in_strip(fake_ext, 'up') && !focus_in_strip(fake_ext, 'down') &&
             focus_in_strip(fake_ext, 'right') && env.f === g(e1) && strip.active === 1, 'S1/S2/S3/S4')];
     const [e6, e7, e8] = (focus_in_strip(fake_ext, 'left'), sh.toggle_orientation(fake_ext, g(e3)),
-        [0, 1, 2].map(() => w.create_entity())), [sh2, sh3, one] = [0, 1, 2].map(() => new SeahorseTiler(w.register_storage()));
+        [0, 1, 2].map(() => w.create_entity())), [sh2, sh3, one] = [0, 1, 2].map(() => new StripTiler(w.register_storage()));
     for (const ent of [e6, e7, e8]) w.windows.insert(ent, { ...env.mk(ent), ws: [0, 5] });
     [[sh2, false], [sh3, true]].forEach(([t, ign]) => (t.auto_tile(fake_ext, g(e6), false),
         t.auto_tile(fake_ext, g(e7), false), t._strip([0, 5]).active = 0, t.auto_tile(fake_ext, g(e8), ign)));
@@ -154,7 +154,7 @@ function verify_seahorse_rest(env) {
         sh.full_width.has(sh._entity_key(e3)) && one.full_width.has(one._entity_key(e4)) && g(e4).rect().width === 996 &&
         sc.scroll === 0 && sc.active === 0 && a1.rect().width === bw && a2.rect().width === bw &&
         a1.rect().x === bx2 + bw + 2 && a2.rect().x === bx3 + bw + 2, 'ignore_focus, resize & scroll pitch');
-    const cyc = new SeahorseTiler(w.register_storage()), [ca, cb, cc] = [e1, e2, e3], step_w = (ent) => {
+    const cyc = new StripTiler(w.register_storage()), [ca, cb, cc] = [e1, e2, e3], step_w = (ent) => {
         const st = cyc._strip([0, 0]), ek = cyc._entity_key(ent), full = cyc.full_width.has(ek);
         const vp = ((st.active = st.cols.indexOf(ent)), full && cyc.full_width.delete(ek), cyc._sync_scroll(st),
             Tilers.strip_viewport(cyc, fake_ext, st)), vis = st.cols.slice(vp.vis0, vp.vis_end + 1);
@@ -169,7 +169,7 @@ function verify_seahorse_rest(env) {
         Math.abs(step_w(ent) - r) < 0.02)) && Math.abs((cyc.resize_column(fake_ext, 1, g(ca)), cyc._weight(ca)) -
         0.65) < 1e-6 && (cyc.ratios.set(cyc._entity_key(cc), 3.0), cyc.resize_column(fake_ext, 1, g(cc))) &&
         cyc._weight(cc) === 3.25), '3-col preset cycle & resize'); }
-function verify_octopus_suite(env) {
+function verify_grid_suite(env) {
     const { w, fake_ext, g } = env, [e1, e2, e3, e4] = env.e, att = w.register_storage(),
         forest = new Forest().connect_on_attach((p, c) => att.insert(c, p)).connect_on_detach((c) => att.remove(c)),
         ord = (g(e4).meta.minimized = true, [(env.f = g(e2)), g(e1), g(e3)]),
@@ -186,12 +186,12 @@ function verify_octopus_suite(env) {
             forest.remap_toplevels(fake_ext, 2, 2, true), tl_ws_fk.workspace === 1 &&
             Ecs.entity_eq(forest.find_toplevel([1, 1]), tl_ws_e)), unplug1 = (forest.remap_toplevels(fake_ext, 1, 1, false),
             !forest.forks.get(tl_ws_e) && !forest.stacks.get(st_idx) && Ecs.entity_eq(forest.find_toplevel([0, 0]),
-            tl_e) && att.get(ord[2].entity) !== null), ot = new OctopusTiler(forest, att), shown_sync = (
+            tl_e) && att.get(ord[2].entity) !== null), ot = new GridTiler(forest, att), shown_sync = (
             fake_ext.make_stack = (_e, ws, mon) => ({ workspace: ws, monitor: mon, destroyed: false, destroy: () => {} }),
             ot.create_stack(fake_ext, ord[0]), g(e1).shown = false, ot.sync_workspace_visibility(fake_ext), g(e1).shown),
         [m_e, m_fk] = (g(e1).shown = false, ot.overview_show(fake_ext, true), assert(remap1 && unplug1 &&
             !('string_reps' in forest) && env.f.rect().x === fake_ext.gap_outer && g(e1).rect().x > fake_ext.gap_outer &&
-            ord[0].stack !== null && shown_sync && g(e1).shown, 'octopus & C3'),
+            ord[0].stack !== null && shown_sync && g(e1).shown, 'grid & C3'),
             forest.create_toplevel(e1, new Rectangle([0, 0, 1000, 500]), [0, 0])),
         [r_e] = forest.create_fork(Node.stacked(e2, forest.stacks.insert({ active: e2, destroy: () => {} })),
             Node.window(e3), new Rectangle([500, 0, 500, 500]), 0, 0),
@@ -205,7 +205,7 @@ function verify_octopus_suite(env) {
             forest.forks.get(r_e).left.is_in_stack(e1) && promote_to_master(forest, e4) &&
             la[1].left.is_window(e4) && ra[1].right.is_window(e1), 'promote_to_master')]; }
 function verify_regressions(env) {
-    const { w, sh, fake_ext, g } = env, [e1, e2, e3, e4, e5] = env.e, att = w.register_storage(), ot = new OctopusTiler(
+    const { w, sh, fake_ext, g } = env, [e1, e2, e3, e4, e5] = env.e, att = w.register_storage(), ot = new GridTiler(
         new Forest().connect_on_attach((p, c) => att.insert(c, p)).connect_on_detach((c) => att.remove(c)), att), f = ot.forest,
         norm_ok = ([env.active_ws = 2, fake_ext.should_ignore_workspace = (m) => m === 1, fake_ext.workspace_id = (win) =>
             [win.meta.get_monitor(), fake_ext.should_ignore_workspace(win.meta.get_monitor()) ? 0 : win.ws[1]],
@@ -234,7 +234,7 @@ function verify_regressions(env) {
             fake_ext.contains_tag(e5, Ecs.ForceTile), 'H8/C3/M14/M12/float')]; }
 function verify_perf_and_leaks(env, r5 = new Rectangle([0, 0, 500, 500])) {
     const { w, sh, fake_ext, g } = env, [e1, e2, e3, e4] = env.e, att = w.register_storage(),
-        ot = new OctopusTiler(new Forest().connect_on_attach((p, c) => att.insert(c, p))
+        ot = new GridTiler(new Forest().connect_on_attach((p, c) => att.insert(c, p))
             .connect_on_detach((c) => att.remove(c)), att), f = ot.forest, orig = sh.arrange_strip.bind(sh),
         mk_st = (s = { destroyed: false }) => Object.assign(s, { destroy: () => (s.destroyed = true) });
     let arranges = ([assert(!sh.focus_step(fake_ext, 1, false, [9, 9]) && !sh.strips.has('9:9'), 'no empty strip'),
@@ -249,6 +249,6 @@ function verify_perf_and_leaks(env, r5 = new Rectangle([0, 0, 500, 500])) {
     assert(([top_fk.left = Node.fork(ch_e), f.parents.insert(ch_e, top_e), f.create_toplevel(e2, r5, [2, 0])],
         st_obj.destroyed && !f.stacks.get(st_idx) && g(e2).stack === null && st2.destroyed &&
         !f.forks.get(ch_e) && !f.forks.get(top_e)), 'cleanup'); }
-[verify_settings_suite(), verify_core_utils(new Ecs.World()), [verify_seahorse_strip, verify_seahorse_rest,
-    verify_octopus_suite, verify_regressions, verify_perf_and_leaks].forEach((fn) => fn(make_tiler_env(new Ecs.World())))];
+[verify_settings_suite(), verify_core_utils(new Ecs.World()), [verify_strip_strip, verify_strip_rest,
+    verify_grid_suite, verify_regressions, verify_perf_and_leaks].forEach((fn) => fn(make_tiler_env(new Ecs.World())))];
 print('OK: the headless behavioural suite passed.');

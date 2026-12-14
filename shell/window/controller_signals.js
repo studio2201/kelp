@@ -5,7 +5,7 @@ import GLib from 'gi://GLib';
 import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import { GrabOp, is_keyboard_op, is_resize_op, is_move_op, on_active_workspace } from '../../core/engine/geom/focus.js';
-import { drag_overlay_rect } from '../../core/engine/octopus/octopus_drop.js';
+import { drag_overlay_rect } from '../../core/engine/grid/grid_drop.js';
 import * as log from '../../core/engine/ecs/events.js';
 import {
     attach_display_signals, load_theme, set_gap_inner, set_gap_outer,
@@ -31,7 +31,7 @@ function on_grab_start(ext, meta_win, op) {
 
     if (
         Main.overview.visible || is_keyboard_op(op) || is_resize_op(op) ||
-        !ext.auto_tiler || ext.auto_tiler.is_seahorse || !win.is_tilable(ext)
+        !ext.auto_tiler || ext.auto_tiler.is_strip || !win.is_tilable(ext)
     ) {
         return;
     }
@@ -66,7 +66,7 @@ function on_grab_start(ext, meta_win, op) {
             return GLib.SOURCE_REMOVE;
         }
     });
-    GLib.Source.set_name_by_id(ext.drag_signal, '[kelp] drag-overlay-preview');
+    GLib.Source.set_name_by_id(ext.drag_signal, '[tile] drag-overlay-preview');
 }
 
 function on_grab_end(ext, meta_win, op) {
@@ -94,7 +94,7 @@ function on_grab_end(ext, meta_win, op) {
         return;
     }
 
-    if (ext.auto_tiler.is_seahorse) {
+    if (ext.auto_tiler.is_strip) {
         if (win.prev_rect && ext.auto_tiler.on_resize) ext.auto_tiler.on_resize(ext, win);
         else ext.auto_tiler.reflow(ext, win.entity);
         win.prev_rect = null;
@@ -180,9 +180,9 @@ function attach_settings_signals(ext, connect) {
     connect(s, 'changed::tiling-mode', () => ext.set_mode(ext.settings.tiling_mode()));
     connect(s, 'changed::tile-by-default', () => {
         if (ext.settings.tile_by_default()) {
-            if (ext.mode === 'otter') ext.set_mode('octopus');
-        } else if (ext.mode !== 'otter') {
-            ext.set_mode('otter');
+            if (ext.mode === 'float') ext.set_mode('grid');
+        } else if (ext.mode !== 'float') {
+            ext.set_mode('float');
         }
     });
     connect(s, 'changed::gap-inner', () => {

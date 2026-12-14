@@ -39,7 +39,7 @@ export const DEFAULT_RULES = Object.freeze([
     { class: 'org.gnome.Tweaks' }, { class: 'org.gnome.Weather' },
     { class: 'Pavucontrol' }, { class: 'Pinentry' },
     { class: 'Polkit-gnome-authentication-agent-1' }, { class: 'ProtonUp-Qt' },
-    { class: 'Seahorse' }, { class: 'Signal', title: '^$' }, { class: 'Simple-scan' },
+    { class: 'Strip' }, { class: 'Signal', title: '^$' }, { class: 'Simple-scan' },
     { class: 'Solaar' }, { class: 'Spotify', title: 'Spotify Free' },
     { class: 'Steam', title: '^(?!Steam$).*$' }, { class: 'System-config-printer' },
     { class: 'TelegramDesktop', title: 'Media viewer' }, { class: 'Totem' },

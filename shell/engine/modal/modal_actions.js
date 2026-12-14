@@ -8,7 +8,7 @@ import { Direction } from '../../../core/engine/geom/rectangle.js';
 import { GrabOp } from '../../../core/engine/geom/focus.js';
 import * as Log from '../../../core/engine/ecs/events.js';
 import { ShellWindow } from '../../window/shell_window.js';
-import * as Node from '../../../core/engine/octopus/node.js';
+import * as Node from '../../../core/engine/grid/node.js';
 
 const MOVE_AXES = new Map([
     [Direction.Left, [Rect.Orientation.HORIZONTAL, false]],
@@ -191,7 +191,7 @@ export function accept_tile(tiler, ext) {
             !ext.auto_tiler.attached.contains(meta.entity);
         const meta_swap = tiler.swap_window ? ext.windows.get(tiler.swap_window) : null;
         if (meta_swap) {
-            if (ext.auto_tiler && !ext.auto_tiler.is_seahorse && !is_floating) {
+            if (ext.auto_tiler && !ext.auto_tiler.is_strip && !is_floating) {
                 tree_swapped = true;
                 ext.auto_tiler.attach_swap(ext, tiler.swap_window, tiler.window);
             } else {

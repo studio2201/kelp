@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Octopus 2D Binary Space Partitioning (BSP) auto-tiler managing trees, splits, and stacks.
+// Grid 2D Binary Space Partitioning (BSP) auto-tiler managing trees, splits, and stacks.
 
 import * as Ecs from '../ecs/world.js';
 import * as log from '../ecs/events.js';
 import { is_on_active_workspace, toggle_floating_window } from '../tilers.js';
 import * as node from './node.js';
-import { attach_swap, on_drop, unstack_window } from './octopus_drop.js';
+import { attach_swap, on_drop, unstack_window } from './grid_drop.js';
 
 function clamp_toplevel_rect(ext, monitor, smart_gaps) {
     const rect = ext.monitor_work_area(monitor);
@@ -21,7 +21,7 @@ function clamp_toplevel_rect(ext, monitor, smart_gaps) {
     return rect;
 }
 
-export class OctopusTiler {
+export class GridTiler {
     constructor(forest, attached) {
         this.forest = forest;
         this.attached = attached;

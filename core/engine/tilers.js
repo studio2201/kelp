@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Otter floating and edge-snap engine with the Seahorse scrolling-column layout.
+// Float floating and edge-snap engine with the Strip scrolling-column layout.
 
 import * as Ecs from './ecs/world.js';
 import { Rectangle } from './geom/rectangle.js';
@@ -49,7 +49,7 @@ export function toggle_floating_window(tiler, ext) {
     ext.register_fn?.(() => (focused.activate(true), ext.show_border_on_focused?.()));
 }
 
-export function cascade_otter_windows(ext, focused = ext.focus_window?.()) {
+export function cascade_float_windows(ext, focused = ext.focus_window?.()) {
     const groups = new Map();
     for (const [, win] of ext.windows.iter()) {
         if (!win.is_tilable(ext) || win.meta?.minimized) continue;
@@ -84,7 +84,7 @@ export function cascade_otter_windows(ext, focused = ext.focus_window?.()) {
     }
 }
 
-export function snap_otter_window(ext, dir) {
+export function snap_float_window(ext, dir) {
     const win = ext.focus_window();
     if (!win) return;
     const area = ext.monitor_work_area(win.meta.get_monitor()), g = ext.gap_outer;
@@ -169,7 +169,7 @@ export function arrange_strip(tiler, ext, strip) {
     prune_strip(tiler, ext, strip);
     if (strip.cols.length === 0) {
         tiler.strips.delete(`${strip.id[0]}:${strip.id[1]}`);
-        ext.sync_seahorse_peeks?.(strip.id, null);
+        ext.sync_strip_peeks?.(strip.id, null);
         return;
     }
     tiler._sync_scroll(strip);
@@ -178,7 +178,7 @@ export function arrange_strip(tiler, ext, strip) {
     for (let i = vp.vis0; i <= vp.vis_end; i += 1) {
         if (ext.windows.get(strip.cols[i])?.meta?.is_fullscreen?.() && (any_fs = true)) break;
     }
-    ext.sync_seahorse_peeks?.(strip.id, any_fs ? null : {
+    ext.sync_strip_peeks?.(strip.id, any_fs ? null : {
         left: vp.has_left ? new Rectangle([vp.area.x + vp.outer, y0, vp.peek_w, vp.avail_h]) : null,
         right: vp.has_right
             ? new Rectangle([vp.area.x + vp.area.width - vp.outer - vp.peek_w, y0, vp.peek_w, vp.avail_h]) : null,
@@ -205,7 +205,7 @@ export function arrange_strip(tiler, ext, strip) {
 
 export function ordered_tilable_windows(ext) {
     const order = [];
-    if (ext.auto_tiler?.is_seahorse) {
+    if (ext.auto_tiler?.is_strip) {
         const seen = new Set();
         for (const strip of ext.auto_tiler.strips.values()) {
             for (const e of strip.cols) {

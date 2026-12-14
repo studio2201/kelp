@@ -18,7 +18,7 @@ function hint_style(ext) {
 
 function make_hint_bin() {
     return new St.Bin({
-        style_class: 'kelp-active-hint',
+        style_class: 'tile-active-hint',
         reactive: false,
         can_focus: false,
     });

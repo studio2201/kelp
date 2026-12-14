@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// GNOME Shell top-bar status area menu and mode switcher indicator for Kelp.
+// GNOME Shell top-bar status area menu and mode switcher indicator for Tile.
 
 import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
@@ -18,7 +18,7 @@ function number_entry(label, { value, min = 0, max = 128, get_current = null }, 
         input_purpose: Clutter.InputContentPurpose.NUMBER,
         x_align: Clutter.ActorAlign.CENTER,
         y_align: Clutter.ActorAlign.CENTER,
-        style_class: 'kelp-entry',
+        style_class: 'tile-entry',
     });
     const apply_val = (raw) => {
         const parsed = parseInt(raw, 10);
@@ -47,8 +47,8 @@ function number_entry(label, { value, min = 0, max = 128, get_current = null }, 
         else return Clutter.EVENT_PROPAGATE;
         return Clutter.EVENT_STOP;
     });
-    const dec = new St.Button({ label: '-', style_class: 'button kelp-button', y_align: Clutter.ActorAlign.CENTER });
-    const inc = new St.Button({ label: '+', style_class: 'button kelp-button', y_align: Clutter.ActorAlign.CENTER });
+    const dec = new St.Button({ label: '-', style_class: 'button tile-button', y_align: Clutter.ActorAlign.CENTER });
+    const inc = new St.Button({ label: '+', style_class: 'button tile-button', y_align: Clutter.ActorAlign.CENTER });
     dec.connect('clicked', () => adjust(-1));
     inc.connect('clicked', () => adjust(1));
     const item = new PopupMenu.PopupBaseMenuItem({ reactive: false });
@@ -66,15 +66,15 @@ function toggle_item(label, active, connect) {
     return toggle;
 }
 
-const KelpButton = GObject.registerClass(
-    class KelpButton extends PanelMenu.Button {
+const TileButton = GObject.registerClass(
+    class TileButton extends PanelMenu.Button {
         _init(ext) {
-            super._init(0.0, _('Kelp Auto-Tiler'), false);
+            super._init(0.0, _('Tile Auto-Tiler'), false);
             this.ext = ext;
             this._disable_click_gesture();
-            this.icon_octopus = Gio.icon_new_for_string(`${ext.path}/icons/kelp-octopus-symbolic.svg`);
-            this.icon_seahorse = Gio.icon_new_for_string(`${ext.path}/icons/kelp-seahorse-symbolic.svg`);
-            this.icon_otter = Gio.icon_new_for_string(`${ext.path}/icons/kelp-otter-symbolic.svg`);
+            this.icon_grid = Gio.icon_new_for_string(`${ext.path}/icons/tile-grid-symbolic.svg`);
+            this.icon_strip = Gio.icon_new_for_string(`${ext.path}/icons/tile-strip-symbolic.svg`);
+            this.icon_float = Gio.icon_new_for_string(`${ext.path}/icons/tile-float-symbolic.svg`);
             this.icon = new St.Icon({ gicon: this._icon_for_mode(ext.mode), style_class: 'system-status-icon' });
             this.add_child(this.icon);
             this.connect('button-press-event', (_actor, event) => this._on_button_press(event));
@@ -93,8 +93,8 @@ const KelpButton = GObject.registerClass(
         }
 
         _icon_for_mode(mode) {
-            if (mode === 'seahorse') return this.icon_seahorse;
-            return mode === 'otter' ? this.icon_otter : this.icon_octopus;
+            if (mode === 'strip') return this.icon_strip;
+            return mode === 'float' ? this.icon_float : this.icon_grid;
         }
 
         sync_icon(mode) {
@@ -122,7 +122,7 @@ const KelpButton = GObject.registerClass(
         }
 
         _on_scroll_event(event) {
-            if (!this.ext.auto_tiler?.is_seahorse) return Clutter.EVENT_PROPAGATE;
+            if (!this.ext.auto_tiler?.is_strip) return Clutter.EVENT_PROPAGATE;
             const dir = event.get_scroll_direction();
             if (dir === Clutter.ScrollDirection.UP || dir === Clutter.ScrollDirection.LEFT) {
                 focus_direction(this.ext, 'left');
@@ -138,15 +138,15 @@ const KelpButton = GObject.registerClass(
 );
 
 const MODE_LABELS = Object.freeze([
-    ['octopus', 'Octopus (2D Grid)'],
-    ['seahorse', 'Seahorse (Scrolling Strip)'],
-    ['otter', 'Otter (Floating)'],
+    ['grid', 'Grid (2D Grid)'],
+    ['strip', 'Strip (Scrolling Strip)'],
+    ['float', 'Float (Floating)'],
 ]);
 
 export class Indicator {
     constructor(ext) {
         this.ext = ext;
-        this.button = new KelpButton(ext);
+        this.button = new TileButton(ext);
         this.wm_prefs = ext.settings?.wm ?? settings_new_schema('org.gnome.desktop.wm.preferences');
         this._signals = [];
         this.mode_items = new Map();
@@ -154,7 +154,7 @@ export class Indicator {
         this._build_mode_menu(ext, menu);
         this._build_controls_menu(ext, menu);
         this.sync_mode(ext.mode);
-        Main.panel.addToStatusArea('kelp', this.button);
+        Main.panel.addToStatusArea('tile', this.button);
     }
 
     _build_mode_menu(ext, menu) {

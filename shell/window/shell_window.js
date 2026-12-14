@@ -57,11 +57,11 @@ export class ShellWindow {
         connect('notify::fullscreen', () => {
             this.update_border_layout();
             if (this.meta.is_fullscreen()) {
-                if (this.ext.auto_tiler?.is_seahorse) {
+                if (this.ext.auto_tiler?.is_strip) {
                     const wid = this.ext.workspace_id(this);
                     const strip = this.ext.auto_tiler.strips.get(`${wid[0]}:${wid[1]}`);
                     if (strip) this.ext.auto_tiler.arrange_strip(this.ext, strip);
-                    else this.ext.sync_seahorse_peeks?.(wid, null);
+                    else this.ext.sync_strip_peeks?.(wid, null);
                 }
                 for (const s of this.ext.auto_tiler?.forest?.stacks?.values?.() ?? []) s.sync_visibility?.();
             } else {

@@ -49,7 +49,7 @@ const OverviewDialog = GObject.registerClass(
     class OverviewDialog extends ModalDialog.ModalDialog {
         _init(add_rule, remove_rule, toggle_rule, config, cancel_cb) {
             super._init({
-                styleClass: 'kelp-exceptions',
+                styleClass: 'tile-exceptions',
                 destroyOnClose: true,
                 shellReactive: false,
                 shouldFadeIn: true,
@@ -63,7 +63,7 @@ const OverviewDialog = GObject.registerClass(
             const select_btn = new St.Button({
                 label: '+ Select Window',
                 x_align: Clutter.ActorAlign.CENTER,
-                style_class: 'kelp-button button',
+                style_class: 'tile-button button',
             });
             select_btn.connect('clicked', () => {
                 this.close();
@@ -72,12 +72,12 @@ const OverviewDialog = GObject.registerClass(
 
             this.list = new St.BoxLayout({
                 orientation: Clutter.Orientation.VERTICAL,
-                style_class: 'kelp-exceptions-list',
+                style_class: 'tile-exceptions-list',
             });
 
             const scroll = new St.ScrollView({
                 overlay_scrollbars: true,
-                style_class: 'kelp-exceptions-scroll',
+                style_class: 'tile-exceptions-scroll',
             });
             scroll.add_child(this.list);
 

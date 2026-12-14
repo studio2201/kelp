@@ -6,12 +6,12 @@ import * as Ecs from '../../core/engine/ecs/world.js';
 import { cursor_rect } from '../../core/engine/geom/focus.js';
 import { next_width_preset, normalize_column_weights } from '../../core/engine/geom/rectangle.js';
 import * as log from '../../core/engine/ecs/events.js';
-import { focus_in_strip, move_in_strip } from '../../core/engine/seahorse/seahorse_tiler.js';
-import { promote_to_master } from '../../core/engine/octopus/forest_resize.js';
-import { NodeKind } from '../../core/engine/octopus/node.js';
+import { focus_in_strip, move_in_strip } from '../../core/engine/strip/strip_tiler.js';
+import { promote_to_master } from '../../core/engine/grid/forest_resize.js';
+import { NodeKind } from '../../core/engine/grid/node.js';
 import { TILING_MODES } from '../ui/settings/gsettings.js';
 import {
-    cascade_otter_windows, is_on_active_workspace, ordered_tilable_windows, snap_otter_window, strip_viewport,
+    cascade_float_windows, is_on_active_workspace, ordered_tilable_windows, snap_float_window, strip_viewport,
 } from '../../core/engine/tilers.js';
 import { set_edge_tiling } from './controller_display.js';
 
@@ -74,8 +74,8 @@ export function active_window_list(ext) {
 }
 
 export function focus_direction(ext, dir) {
-    log.debug(`[kelp] focus ${dir} seahorse=${Boolean(ext.auto_tiler?.is_seahorse)}`);
-    if (ext.auto_tiler?.is_seahorse) {
+    log.debug(`[tile] focus ${dir} strip=${Boolean(ext.auto_tiler?.is_strip)}`);
+    if (ext.auto_tiler?.is_strip) {
         focus_in_strip(ext, dir);
         return;
     }
@@ -105,7 +105,7 @@ export function on_focused(ext, win) {
     ext.prev_focused = [ext.prev_focused[1], win.entity];
     win.show_border(ext);
     if (!ext.auto_tiler || !win.is_tilable(ext)) return;
-    if (ext.auto_tiler.is_seahorse) {
+    if (ext.auto_tiler.is_strip) {
         ext.auto_tiler.on_focused(ext, win);
         return;
     }
@@ -156,22 +156,22 @@ export function move_window_to_workspace(ext, direction) {
 
 export function switch_mode(ext, mode) {
     if (ext._switching_mode) return;
-    const target = TILING_MODES.includes(mode) ? mode : 'octopus';
-    if (ext.mode === target && Boolean(ext.auto_tiler) === (target !== 'otter')) {
+    const target = TILING_MODES.includes(mode) ? mode : 'grid';
+    if (ext.mode === target && Boolean(ext.auto_tiler) === (target !== 'float')) {
         ext.indicator?.sync_mode(target);
         return;
     }
     ext._switching_mode = true;
     try {
         const focused = ext.focus_window(), ordered = ordered_tilable_windows(ext);
-        log.debug(`[kelp] switch ${ext.mode} -> ${target} order=${ordered.map((w) => w.entity).join('|')}`);
-        if (ext.mode === 'otter') for (const [, win] of ext.windows.iter()) win.floating_rect = win.rect();
+        log.debug(`[tile] switch ${ext.mode} -> ${target} order=${ordered.map((w) => w.entity).join('|')}`);
+        if (ext.mode === 'float') for (const [, win] of ext.windows.iter()) win.floating_rect = win.rect();
         ext._destroy_auto_tiler();
         Object.assign(ext, { mode: target, auto_tiler: ext._create_tiler_for_mode(target) });
         ext.settings.set_tiling_mode(target);
-        set_edge_tiling(ext, target === 'otter');
+        set_edge_tiling(ext, target === 'float');
         ext.indicator?.sync_mode(target);
-        if (target !== 'seahorse') {
+        if (target !== 'strip') {
             for (const [, win] of ext.windows.iter()) {
                 if (!win.meta?.minimized && !(win.stack_Previously_hidden = false)) {
                     win.meta?.get_compositor_private?.()?.show?.();
@@ -183,10 +183,10 @@ export function switch_mode(ext, mode) {
                 if (win.is_tilable(ext) && !win.meta?.minimized) ext.auto_tiler.auto_tile(ext, win, true, false);
             }
             ext.auto_tiler.retile_all(ext);
-            if (focused && !focused.meta?.minimized && ext.auto_tiler.is_seahorse) {
+            if (focused && !focused.meta?.minimized && ext.auto_tiler.is_strip) {
                 ext.auto_tiler.on_focused(ext, focused);
             }
-        } else cascade_otter_windows(ext, focused);
+        } else cascade_float_windows(ext, focused);
         if (focused && !focused.meta?.minimized && is_on_active_workspace(focused, ext)) {
             ext.register_fn(() => focused.activate(false));
         }
@@ -195,15 +195,15 @@ export function switch_mode(ext, mode) {
 }
 
 export function move_global(ext, dir) {
-    log.debug(`[kelp] move_global dir=${dir} seahorse=${Boolean(ext.auto_tiler?.is_seahorse)}`);
-    if (ext.auto_tiler?.is_seahorse) move_in_strip(ext, ['left', 'up', 'right', 'down'][dir]);
-    else if (!ext.auto_tiler) snap_otter_window(ext, dir);
+    log.debug(`[tile] move_global dir=${dir} strip=${Boolean(ext.auto_tiler?.is_strip)}`);
+    if (ext.auto_tiler?.is_strip) move_in_strip(ext, ['left', 'up', 'right', 'down'][dir]);
+    else if (!ext.auto_tiler) snap_float_window(ext, dir);
     else ext.tiler[['move_left', 'move_up', 'move_right', 'move_down'][dir]](ext, ext.focus_window()?.entity);
 }
 
 export function cycle_column_width(ext) {
     const tiler = ext.auto_tiler, win = ext.focus_window();
-    if (!tiler?.is_seahorse || !win || !tiler.attached.contains(win.entity)) return false;
+    if (!tiler?.is_strip || !win || !tiler.attached.contains(win.entity)) return false;
     const strip = tiler._get_strip(ext.workspace_id(win));
     const idx = strip ? strip.cols.findIndex((e) => Ecs.entity_eq(e, win.entity)) : -1;
     if (!strip || strip.cols.length <= 1 || idx === -1) return false;
@@ -227,7 +227,7 @@ export function cycle_column_width(ext) {
 export function promote_to_master_action(ext) {
     const tiler = ext.auto_tiler, win = ext.focus_window();
     if (!tiler || !win || !tiler.attached.contains(win.entity)) return false;
-    if (tiler.is_seahorse) {
+    if (tiler.is_strip) {
         const strip = tiler._get_strip(ext.workspace_id(win));
         const idx = strip ? strip.cols.findIndex((e) => Ecs.entity_eq(e, win.entity)) : -1;
         if (!strip || idx < 0 || (idx === 0 && strip.scroll === 0)) return false;

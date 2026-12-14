@@ -129,7 +129,7 @@ export function on_active_workspace(win, ext) {
     const ws = win.workspace_id?.() ?? 0;
     if (ws === active) return true;
     // Mutter's workspaces-only-on-primary pins secondary monitors to workspace 0,
-    // which is the workspace kelp maps the windows living there to.
+    // which is the workspace tile maps the windows living there to.
     const mon = win.meta?.get_monitor?.() ?? 0;
     if (ext.should_ignore_workspace?.(mon)) return ws === 0;
     return false;

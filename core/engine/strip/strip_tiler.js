@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Seahorse scrolling column strip engine (`SeahorseTiler`) with screen-edge peek slivers.
+// Strip scrolling column strip engine (`StripTiler`) with screen-edge peek slivers.
 
 import * as Ecs from '../ecs/world.js';
 import * as log from '../ecs/events.js';
@@ -24,11 +24,11 @@ export function resolve_target(ext, captured = null) {
     const live = ext.focus_window();
     if (live && live.is_tilable(ext)) return live;
     if (captured && captured.is_tilable(ext)) return captured;
-    log.debug('[kelp] seahorse target=none');
+    log.debug('[tile] strip target=none');
     return null;
 }
 
-export class SeahorseTiler {
+export class StripTiler {
     auto_tile(ext, win, ignore_focus = false, arrange = true) { auto_tile(this, ext, win, ignore_focus, arrange); }
     _sync_scroll(strip) { _sync_scroll(this, strip); }
     arrange_strip(ext, strip) { arrange_strip(this, ext, strip); }
@@ -43,7 +43,7 @@ export class SeahorseTiler {
 
     constructor(attached) {
         Object.assign(this, {
-            attached, is_seahorse: true, overview_visible: false,
+            attached, is_strip: true, overview_visible: false,
             strips: new Map(), full_width: new Set(), ratios: new Map(),
         });
     }
@@ -84,7 +84,7 @@ export class SeahorseTiler {
             strip.cols.splice(idx, 1);
             if (strip.cols.length === 0) {
                 this.strips.delete(key);
-                ext.sync_seahorse_peeks?.(strip.id, null);
+                ext.sync_strip_peeks?.(strip.id, null);
                 continue;
             }
             if (idx < prev_active) strip.active = prev_active - 1;
@@ -164,7 +164,7 @@ export class SeahorseTiler {
         this.arrange_strip(ext, strip);
         const target = ext.windows.get(strip.cols[next_idx]);
         if (!target) return false;
-        log.debug(`[kelp] seahorse focus delta=${delta} peek=${peek} active=${strip.active} scroll=${strip.scroll}`);
+        log.debug(`[tile] strip focus delta=${delta} peek=${peek} active=${strip.active} scroll=${strip.scroll}`);
         this._show_actor(target, ext);
         target.activate(true);
         ext.on_focused(target);
@@ -182,7 +182,7 @@ export class SeahorseTiler {
         strip.active = target_idx;
         this._sync_scroll(strip);
         this.arrange_strip(ext, strip);
-        log.debug(`[kelp] seahorse move delta=${delta} from=${idx} to=${target_idx}`);
+        log.debug(`[tile] strip move delta=${delta} from=${idx} to=${target_idx}`);
         ext.register_fn?.(() => (win.activate(true), ext.on_focused(win)));
         return true;
     }
@@ -221,7 +221,7 @@ export class SeahorseTiler {
     }
 
     sync_workspace_visibility(ext) {
-        ext.clear_seahorse_peeks?.();
+        ext.clear_strip_peeks?.();
         for (const [ent] of this.attached.iter()) {
             const win = ext.windows.get(ent);
             if (win && !is_on_active_workspace(win, ext)) this._hide_actor(win);
@@ -235,7 +235,7 @@ export class SeahorseTiler {
             this.sync_workspace_visibility(ext);
             return;
         }
-        ext.clear_seahorse_peeks?.();
+        ext.clear_strip_peeks?.();
         for (const [ent] of this.attached.iter()) {
             const win = ext.windows.get(ent);
             if (win && is_on_active_workspace(win, ext)) win.meta?.get_compositor_private?.()?.show?.();
@@ -243,7 +243,7 @@ export class SeahorseTiler {
     }
 
     destroy(ext) {
-        ext.clear_seahorse_peeks?.();
+        ext.clear_strip_peeks?.();
         for (const [ent] of this.attached.iter()) this._show_actor(ext.windows.get(ent), ext, false);
         this.strips.clear();
         this.full_width.clear();

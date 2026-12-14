@@ -1,20 +1,20 @@
 <p align="center">
-  <img src="shell/brand/icon-160.png" width="128" height="128" alt="Kelp Icon" />
+  <img src="shell/brand/icon-160.png" width="128" height="128" alt="Tile Icon" />
 </p>
 
-# Kelp
+# Tile
 
-[![CI & EGO Bundle Verification](https://github.com/studio2201/kelp/actions/workflows/ci.yml/badge.svg)](https://github.com/studio2201/kelp/actions/workflows/ci.yml)
-[![GNOME Extensions](https://img.shields.io/badge/GNOME%20Extensions-Kelp%20%2311479-4a86cf?logo=gnome&logoColor=white)](https://extensions.gnome.org/extension/11479/kelp/)
-[![Release](https://img.shields.io/github/v/release/studio2201/kelp)](https://github.com/studio2201/kelp/releases/latest)
+[![CI & EGO Bundle Verification](https://github.com/studio2201/tile/actions/workflows/ci.yml/badge.svg)](https://github.com/studio2201/tile/actions/workflows/ci.yml)
+[![GNOME Extensions](https://img.shields.io/badge/GNOME%20Extensions-Tile%20%2311479-4a86cf?logo=gnome&logoColor=white)](https://extensions.gnome.org/extension/11479/tile/)
+[![Release](https://img.shields.io/github/v/release/studio2201/tile)](https://github.com/studio2201/tile/releases/latest)
 [![License: GPL-3.0-or-later](https://img.shields.io/badge/License-GPL--3.0--or--later-blue.svg)](LICENSE)
-[![Star on GitHub](https://img.shields.io/github/stars/studio2201/kelp?style=social)](https://github.com/studio2201/kelp)
+[![Star on GitHub](https://img.shields.io/github/stars/studio2201/tile?style=social)](https://github.com/studio2201/tile)
 
-**Kelp** (`kelp@studio2201.github.io`) provides **three layout modes** — **Octopus (2D Grid)**, **Seahorse (Scrolling Strip)**, and **Otter (Floating)** — each with its own top-bar indicator icon (`kelp-octopus-symbolic.svg`, `kelp-seahorse-symbolic.svg`, `kelp-otter-symbolic.svg`), plus window stacking, active focus borders, and a 4-tab Libadwaita Settings & About dialog for **GNOME 51 on Wayland**.
+**Tile** (`tile@studio2201.github.io`) provides **three layout modes** — **Grid (2D Grid)**, **Strip (Scrolling Strip)**, and **Float (Floating)** — each with its own top-bar indicator icon (`tile-grid-symbolic.svg`, `tile-strip-symbolic.svg`, `tile-float-symbolic.svg`), plus window stacking, active focus borders, and a 4-tab Libadwaita Settings & About dialog for **GNOME 51 on Wayland**.
 
 Built from System76's Pop Shell — stripped of legacy X11 and launcher bloat, and updated for modern GNOME (GNOME 51, including Fedora 46+, Arch, and Debian). Official project artwork is archived in [`shell/brand/`](shell/brand/) (`icon-512.png`, `icon-256.png`, `icon-160.png`, `favicon-64.png`).
 
-> 🌐 [**Project Website (`studio2201.github.io/kelp`)**](https://studio2201.github.io/kelp/) · 🧩 [**Get Kelp on GNOME Extensions**](https://extensions.gnome.org/extension/11479/kelp/) · ⭐ [**Star studio2201/kelp on GitHub**](https://github.com/studio2201/kelp)
+> 🌐 [**Project Website (`studio2201.github.io/tile`)**](https://studio2201.github.io/tile/) · 🧩 [**Get Tile on GNOME Extensions**](https://extensions.gnome.org/extension/11479/tile/) · ⭐ [**Star studio2201/tile on GitHub**](https://github.com/studio2201/tile)
 
 ---
 
@@ -24,21 +24,21 @@ Left-clicking the top-bar icon (or pressing `Super + Y`) cycles through all 3 mo
 
 | Top-Bar Icon | Layout Mode | Layout Style | Left-Click / Scroll Action |
 | :---: | :--- | :--- | :--- |
-| <img src="shell/icons/kelp-octopus-symbolic.svg" width="32" height="32" alt="Octopus 2D Grid Icon" /> | **Octopus — 2D Grid** *(Default)* | Hyprland-style 2D Binary Space Partitioning (`OctopusTiler` + `Forest` in `core/engine/octopus/`) with tabbed stacks (`Super + S`). | Left-click switches to **Seahorse** |
-| <img src="shell/icons/kelp-seahorse-symbolic.svg" width="32" height="32" alt="Seahorse Scrolling Strip Icon" /> | **Seahorse — Scrolling Strip** | Niri/PaperWM-style horizontal scrolling strip of full-height columns (`SeahorseTiler` in `core/engine/seahorse/`), progressively sizing from **1/1 full width** (1 window) → **1/2 each** (2 windows) → **1/3 each** (3+ windows, up to 3 columns visible at once; `Super + O` for a full-width column (minus the peek gutter and outer gap) toggle, `Super + Enter` -> `Shift + Left/Right` or mouse drag to resize column widths) with clickable `8px` screen-edge peek slivers that jump directly to off-screen neighbor columns. | Left-click switches to **Otter** · Mouse wheel scrolls columns |
-| <img src="shell/icons/kelp-otter-symbolic.svg" width="32" height="32" alt="Otter Floating Icon" /> | **Otter — Floating** | Standard GNOME / Windows free-floating mode (`core/engine/tilers.js`) with gently cascaded windows, monitor edge-tiling, and `Ctrl/Shift + Super + Left/Right/Up/Down` 50% edge-snap. | Left-click switches to **Octopus** |
+| <img src="shell/icons/tile-grid-symbolic.svg" width="32" height="32" alt="Grid 2D Grid Icon" /> | **Grid — 2D Grid** *(Default)* | Hyprland-style 2D Binary Space Partitioning (`GridTiler` + `Forest` in `core/engine/grid/`) with tabbed stacks (`Super + S`). | Left-click switches to **Strip** |
+| <img src="shell/icons/tile-strip-symbolic.svg" width="32" height="32" alt="Strip Scrolling Strip Icon" /> | **Strip — Scrolling Strip** | Niri/PaperWM-style horizontal scrolling strip of full-height columns (`StripTiler` in `core/engine/strip/`), progressively sizing from **1/1 full width** (1 window) → **1/2 each** (2 windows) → **1/3 each** (3+ windows, up to 3 columns visible at once; `Super + O` for a full-width column (minus the peek gutter and outer gap) toggle, `Super + Enter` -> `Shift + Left/Right` or mouse drag to resize column widths) with clickable `8px` screen-edge peek slivers that jump directly to off-screen neighbor columns. | Left-click switches to **Float** · Mouse wheel scrolls columns |
+| <img src="shell/icons/tile-float-symbolic.svg" width="32" height="32" alt="Float Floating Icon" /> | **Float — Floating** | Standard GNOME / Windows free-floating mode (`core/engine/tilers.js`) with gently cascaded windows, monitor edge-tiling, and `Ctrl/Shift + Super + Left/Right/Up/Down` 50% edge-snap. | Left-click switches to **Grid** |
 
 ---
 
 ## What You Get Out of the Box
 
-- **3 Instant Layout Modes**: Switch seamlessly between **Octopus (2D Grid)**, **Seahorse (Scrolling Strip)**, and **Otter (Floating)** at any time.
-- **Window Stacking (`Super + S`)**: Group tiled windows into tabbed stacks in Octopus mode, or toggle a full-width column (minus the peek gutter and outer gap) in Seahorse mode.
-- **Hyprland-Style Active Border**: High-contrast `2px` active window border (`rgb(255,0,0)`), `6px` inner/outer gaps, 1-click color presets (*Gruvbox Amber*, *Kelp Emerald*, *Ocean Cyan*, *Coral Red*), **Sync Color Across Suite** (`Sync Suite Color` across all installed Studio 2201 extensions), and window titlebars hidden by default.
-- **4-Tab Libadwaita Settings & About Window**: Right-click the top-bar icon and click **Settings & About…** (or run `gnome-extensions prefs kelp@studio2201.github.io`) for dedicated **Tiling & Modes**, **Appearance & Borders**, **Shortcuts**, and **About & Support** pages.
+- **3 Instant Layout Modes**: Switch seamlessly between **Grid (2D Grid)**, **Strip (Scrolling Strip)**, and **Float (Floating)** at any time.
+- **Window Stacking (`Super + S`)**: Group tiled windows into tabbed stacks in Grid mode, or toggle a full-width column (minus the peek gutter and outer gap) in Strip mode.
+- **Hyprland-Style Active Border**: High-contrast `2px` active window border (`rgb(255,0,0)`), `6px` inner/outer gaps, 1-click color presets (*Gruvbox Amber*, *Tile Emerald*, *Ocean Cyan*, *Grid Red*), **Sync Color Across Suite** (`Sync Suite Color` across all installed Studio 2201 extensions), and window titlebars hidden by default.
+- **4-Tab Libadwaita Settings & About Window**: Right-click the top-bar icon and click **Settings & About…** (or run `gnome-extensions prefs tile@studio2201.github.io`) for dedicated **Tiling & Modes**, **Appearance & Borders**, **Shortcuts**, and **About & Support** pages.
 - **Top-Bar Quick Menu**: Right-click to pick a mode directly or toggle **Keyboard Shortcuts (On/Off)**, **Focus Follows Mouse (On/Off)**, **Smart Gaps**, **Show Active Hint**, **Retile Workspace**, and **Settings & About…**.
 - **Built-In & Persistent Float Rules**: Dialogs, Picture-in-Picture, Desktop Icons NG (`ding@rastersoft.com`), Steam, `caligula`, `btm`, and `macchina` float automatically; add custom per-app or per-window exceptions in two clicks with automatic GSettings persistence (`float-rules`) across restarts.
-- **Identical Everywhere**: Installing from [GNOME Extensions](https://extensions.gnome.org/extension/11479/kelp/) or GitHub Releases gives you the exact same out-of-the-box configuration.
+- **Identical Everywhere**: Installing from [GNOME Extensions](https://extensions.gnome.org/extension/11479/tile/) or GitHub Releases gives you the exact same out-of-the-box configuration.
 
 ---
 
@@ -50,15 +50,15 @@ Choose either installation method below — both give you the exact same out-of-
 
 Install with one click in your browser or through **Extension Manager**:
 
-👉 [**https://extensions.gnome.org/extension/11479/kelp/**](https://extensions.gnome.org/extension/11479/kelp/)
+👉 [**https://extensions.gnome.org/extension/11479/tile/**](https://extensions.gnome.org/extension/11479/tile/)
 
 ### Option 2 — Install from GitHub Release `.zip`
 
-Download `kelp@studio2201.github.io.shell-extension.zip` from [**GitHub Releases (`v3.0.0`)**](https://github.com/studio2201/kelp/releases/latest):
+Download `tile@studio2201.github.io.shell-extension.zip` from [**GitHub Releases (`v3.0.0`)**](https://github.com/studio2201/tile/releases/latest):
 
 ```bash
-gnome-extensions install --force kelp@studio2201.github.io.shell-extension.zip
-gnome-extensions enable kelp@studio2201.github.io
+gnome-extensions install --force tile@studio2201.github.io.shell-extension.zip
+gnome-extensions enable tile@studio2201.github.io
 ```
 
 *(On Wayland, log out and log back in once if this is your first time installing the extension.)*
@@ -69,15 +69,15 @@ gnome-extensions enable kelp@studio2201.github.io
 
 | Shortcut | Action |
 | :--- | :--- |
-| `Super + Y` | Cycle Kelp tiling mode (**Octopus -> Seahorse -> Otter**) |
-| `Super + Arrow` or `Super + H / J / K` | Focus window Left / Down / Up / Right (or scroll columns in **Seahorse** mode; `Super + L` stays GNOME Lock Screen) |
-| `Ctrl + Super + Arrow` or `Ctrl + Super + H / J / K / L` | Move tiled window / swap column / edge-snap floating window (**Otter** mode) |
-| `Super + Shift + Arrow` or `Super + Shift + H / J / K / L` | Move tiled window / swap column / edge-snap floating window (**Otter** mode) |
+| `Super + Y` | Cycle Tile tiling mode (**Grid -> Strip -> Float**) |
+| `Super + Arrow` or `Super + H / J / K` | Focus window Left / Down / Up / Right (or scroll columns in **Strip** mode; `Super + L` stays GNOME Lock Screen) |
+| `Ctrl + Super + Arrow` or `Ctrl + Super + H / J / K / L` | Move tiled window / swap column / edge-snap floating window (**Float** mode) |
+| `Super + Shift + Arrow` or `Super + Shift + H / J / K / L` | Move tiled window / swap column / edge-snap floating window (**Float** mode) |
 | `Super + G` | Toggle floating mode for the focused window |
 | `Super + Enter` | Enter interactive adjustment mode (`Arrows/HJKL` to move, `Shift + Arrows/HJKL` to resize, `Enter` to apply, `Esc` to cancel) |
 | `Super + M` / `Super + Q` | Toggle maximize / Close focused window (`<Super>m`, `<Super>q`, `<Alt>F4`) |
-| `Super + O` | Toggle split orientation (**Octopus**) or toggle full-width (minus the peek gutter and outer gap) vs progressive `1 -> 1/2 -> 1/3` column width (**Seahorse**) |
-| `Super + S` | Toggle tabbed stacking (**Octopus**) or full-width column (**Seahorse**) |
+| `Super + O` | Toggle split orientation (**Grid**) or toggle full-width (minus the peek gutter and outer gap) vs progressive `1 -> 1/2 -> 1/3` column width (**Strip**) |
+| `Super + S` | Toggle tabbed stacking (**Grid**) or full-width column (**Strip**) |
 | `Super + Alt + Arrow / H / J / K / L` | Switch to workspace Left / Down / Up / Right |
 | `Super + Alt + Shift + Arrow / H / J / K / L` | Move window to another workspace |
 | `Ctrl + Super + Shift + Arrow / H / J / K / L` | Move window to another monitor |
@@ -90,10 +90,10 @@ Right-clicking the top-bar icon opens the quick settings menu:
 
 | Control | Default | Description |
 | :--- | :--- | :--- |
-| **Octopus (2D Grid)** | **Active** | Hyprland-style 2D binary tree auto-tiling and stacking. |
-| **Seahorse (Scrolling Strip)** | Mode | Niri-style horizontal scrolling strip of full-height vertical columns (`1 -> 1/2 -> 1/3`). |
-| **Otter (Floating)** | Mode | Free-floating windows with edge-tiling and keyboard edge-snap. |
-| **Keyboard Shortcuts** | **On** | Turn all Kelp keyboard shortcuts on or off (useful for full-screen games, VMs, or remote desktop apps). |
+| **Grid (2D Grid)** | **Active** | Hyprland-style 2D binary tree auto-tiling and stacking. |
+| **Strip (Scrolling Strip)** | Mode | Niri-style horizontal scrolling strip of full-height vertical columns (`1 -> 1/2 -> 1/3`). |
+| **Float (Floating)** | Mode | Free-floating windows with edge-tiling and keyboard edge-snap. |
+| **Keyboard Shortcuts** | **On** | Turn all Tile keyboard shortcuts on or off (useful for full-screen games, VMs, or remote desktop apps). |
 | **Focus Follows Mouse** | **Off** | Switch GNOME's window focus mode between Click-to-Focus (`click`) and Focus-Follows-Mouse (`sloppy`). |
 | **Retile Workspace** | Action | Immediately recalculate and snap all open windows on the active workspace into alignment. |
 | **Floating Window Exceptions** | Action | Open the picker to float specific windows or applications. |
@@ -106,12 +106,12 @@ Right-clicking the top-bar icon opens the quick settings menu:
 
 ---
 
-## Why Trust Kelp? (Security & Privacy)
+## Why Trust Tile? (Security & Privacy)
 
-Because GNOME Shell extensions run inside your Wayland compositor process, Kelp is built to be small, transparent, and verifiable:
+Because GNOME Shell extensions run inside your Wayland compositor process, Tile is built to be small, transparent, and verifiable:
 
 - **No background daemons or subprocesses**: Everything runs natively through GNOME Shell's window manager APIs.
-- **No network access or telemetry**: Kelp never connects to the internet.
+- **No network access or telemetry**: Tile never connects to the internet.
 - **Zero third-party dependencies**: The extension uses zero `npm` packages and zero external runtime dependencies.
 - **Clean disable & screen-lock behavior**: Disabling the extension or locking your screen cleanly removes all shortcuts, window borders, and signal listeners, and restores your previous Mutter `edge-tiling` setting.
 
@@ -127,10 +127,10 @@ Because GNOME Shell extensions run inside your Wayland compositor process, Kelp 
 
 ## Links
 
-- 🌐 **Project Website**: [**studio2201.github.io/kelp**](https://studio2201.github.io/kelp/)
-- 🧩 **GNOME Extensions**: [**extensions.gnome.org/extension/11479/kelp/**](https://extensions.gnome.org/extension/11479/kelp/)
+- 🌐 **Project Website**: [**studio2201.github.io/tile**](https://studio2201.github.io/tile/)
+- 🧩 **GNOME Extensions**: [**extensions.gnome.org/extension/11479/tile/**](https://extensions.gnome.org/extension/11479/tile/)
 - 🧪 **Studio 2201 Lab**: [**studio2201.com/lab**](https://studio2201.com/lab)
-- ⭐ **Star on GitHub**: [**github.com/studio2201/kelp**](https://github.com/studio2201/kelp)
+- ⭐ **Star on GitHub**: [**github.com/studio2201/tile**](https://github.com/studio2201/tile)
 
 ---
 

@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// GNOME Shell extension entrypoint (`KelpExtension extends Extension`) managing enable/disable.
+// GNOME Shell extension entrypoint (`TileExtension extends Extension`) managing enable/disable.
 
 import { Extension } from 'resource:///org/gnome/shell/extensions/extension.js';
 import { Ext } from './window/controller.js';
 
-export default class KelpExtension extends Extension {
+export default class TileExtension extends Extension {
     constructor(metadata) {
         super(metadata);
         this.ext = null;

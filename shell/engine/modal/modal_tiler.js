@@ -10,7 +10,7 @@ import {
     move_alongside_stack, move_from_stack, move_auto,
     resize_auto, locate_monitor, accept_tile,
 } from './modal_actions.js';
-import { resolve_target } from '../../../core/engine/seahorse/seahorse_tiler.js';
+import { resolve_target } from '../../../core/engine/strip/strip_tiler.js';
 
 export class ModalTiler {
     constructor(ext) {
@@ -78,7 +78,7 @@ export class ModalTiler {
     }
     move(ext, window, x, y, w, h, direction, focus) {
         const win = window ? ext.windows.get(window) : null;
-        if (ext.auto_tiler?.is_seahorse) {
+        if (ext.auto_tiler?.is_strip) {
             const target = resolve_target(ext, win);
             if (target) {
                 ext.auto_tiler.move_step(ext, direction === Direction.Left || direction === Direction.Up ? -1 : 1, target);
@@ -140,7 +140,7 @@ export class ModalTiler {
         if (!this.window) return;
         this.resizing_window = true;
         try {
-            if (ext.auto_tiler?.is_seahorse && !ext.contains_tag(this.window, Ecs.Floating)) {
+            if (ext.auto_tiler?.is_strip && !ext.contains_tag(this.window, Ecs.Floating)) {
                 const target = resolve_target(ext, ext.windows.get(this.window));
                 if (target) {
                     if (direction === Direction.Left || direction === Direction.Right) {
@@ -162,9 +162,9 @@ export class ModalTiler {
         ext.set_overlay(selector.rect());
         this.swap_window = selector.entity;
     }
-    _swap_dir(ext, select_fn, seahorse_delta = 1) {
-        if (ext.auto_tiler?.is_seahorse) {
-            ext.auto_tiler.move_step(ext, seahorse_delta);
+    _swap_dir(ext, select_fn, strip_delta = 1) {
+        if (ext.auto_tiler?.is_strip) {
+            ext.auto_tiler.move_step(ext, strip_delta);
             const win = ext.focus_window();
             if (win) this.overlay_watch(ext, win);
             return;

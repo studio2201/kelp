@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Multi-tab GTK4 / Libadwaita preferences UI for Kelp tiling modes, borders, and shortcuts.
+// Multi-tab GTK4 / Libadwaita preferences UI for Tile tiling modes, borders, and shortcuts.
 
 import Adw from 'gi://Adw';
 import Gdk from 'gi://Gdk';
@@ -33,8 +33,8 @@ function build_mode_group(settings) {
         title: 'Default Tiling Mode &amp; Behavior',
         description: 'Select your default layout mode and tiling behavior',
     });
-    const mode_labels = ['Octopus (2D BSP)', 'Seahorse (Scrolling Columns)', 'Otter (Floating & Snap)'];
-    const mode_ids = ['octopus', 'seahorse', 'otter'];
+    const mode_labels = ['Grid (2D BSP)', 'Strip (Scrolling Columns)', 'Float (Floating & Snap)'];
+    const mode_ids = ['grid', 'strip', 'float'];
     const [mode_row, mode_combo] = make_combo_row(
         'Default Tiling Mode', 'Left-click the top-bar icon or press Super+Y to cycle modes anytime',
         mode_labels, Math.max(0, mode_ids.indexOf(settings.tiling_mode())),
@@ -44,7 +44,7 @@ function build_mode_group(settings) {
     const sws = add_rows(group, make_switch_row, [
         ['tile_sw', 'Tile Windows by Default', 'Automatically tile newly launched normal windows',
             settings.tile_by_default(), (v) => settings.set_tile_by_default(v)],
-        ['sc_sw', 'Enable Keyboard Shortcuts', 'Master toggle for all Kelp shortcuts',
+        ['sc_sw', 'Enable Keyboard Shortcuts', 'Master toggle for all Tile shortcuts',
             settings.enable_shortcuts(), (v) => settings.set_enable_shortcuts(v)],
         ['sg_sw', 'Smart Gaps', 'Hide outer workspace gaps when only 1 window is visible',
             settings.smart_gaps(), (v) => settings.set_smart_gaps(v)],
@@ -86,8 +86,8 @@ function build_focus_group(settings) {
             (idx) => { if (idx >= 0) settings.set_log_level(log_entries[idx][1]); }],
     ]);
     const reset_row = new Adw.ActionRow({
-        title: 'Reset to Kelp Defaults (border=2, space=6)',
-        subtitle: 'Restore v2.2.0 default tiling mode, 2px Coral Red border, 6px gaps, and behavior settings',
+        title: 'Reset to Tile Defaults (border=2, space=6)',
+        subtitle: 'Restore v2.2.0 default tiling mode, 2px Grid Red border, 6px gaps, and behavior settings',
     });
     const reset_btn = new Gtk.Button({
         label: 'Reset Defaults', valign: Gtk.Align.CENTER, css_classes: ['destructive-action', 'pill'],
@@ -145,7 +145,7 @@ function build_color_rows(group, settings) {
     color_row.activatable_widget = color_btn;
     group.add(color_row);
     const sync_row = new Adw.ActionRow({ title: 'Sync Color Across Suite',
-        subtitle: 'Apply this accent color to all installed Studio 2201 extensions (Coral, Kelp, Reef, Seabed, Shoal)' });
+        subtitle: 'Apply this accent color to all installed Studio 2201 extensions (Grid, Tile, Dock, Desk, Tray)' });
     const sync_btn = new Gtk.Button({ label: 'Sync Suite Color', valign: Gtk.Align.CENTER, css_classes: ['pill'] });
     color_btn.connect('notify::rgba', () => {
         const picked = color_btn.get_rgba();
@@ -222,7 +222,7 @@ function build_appearance_page(ext_settings, settings, signals) {
     return page;
 }
 
-export default class KelpPreferences extends ExtensionPreferences {
+export default class TilePreferences extends ExtensionPreferences {
     fillPreferencesWindow(window) {
         const ext_settings = this.getSettings(), settings = new ExtensionSettings(ext_settings), signals = [];
         window.set_default_size(760, 680);

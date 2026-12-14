@@ -84,8 +84,8 @@ function verify_page_rules_and_lint(js_files, dirs) {
 
 function verify_boundaries_and_invariants() {
     const shared = new Set(['shell/prefs.js', 'core/engine/geom/focus.js', 'core/engine/geom/rectangle.js',
-        'core/engine/octopus/forest.js', 'core/engine/octopus/octopus_tiler.js', 'core/engine/tilers.js',
-        'core/engine/seahorse/seahorse_tiler.js', 'core/engine/ecs/events.js', 'shell/ui/settings/color.js',
+        'core/engine/grid/forest.js', 'core/engine/grid/grid_tiler.js', 'core/engine/tilers.js',
+        'core/engine/strip/strip_tiler.js', 'core/engine/ecs/events.js', 'shell/ui/settings/color.js',
         'shell/ui/settings/gsettings.js', 'shell/ui/settings/prefs_pages.js']);
     const queue = Array.from(shared);
     const compositor_only = ['gi://Meta', 'gi://Clutter', 'gi://St', 'gi://Shell', 'resource:///org/gnome/shell/'];
@@ -111,31 +111,31 @@ function verify_boundaries_and_invariants() {
     }
     const check_files = ['shell/extension.js', 'shell/prefs.js', 'shell/ui/settings/prefs_pages.js',
         'shell/ui/settings/color.js', 'shell/ui/stack.js', 'shell/window/controller_display.js',
-        'shell/ui/exception_dialog.js', 'metadata.json', 'shell/schemas/org.gnome.shell.extensions.kelp.gschema.xml',
+        'shell/ui/exception_dialog.js', 'metadata.json', 'shell/schemas/org.gnome.shell.extensions.tile.gschema.xml',
         'shell/ui/panel_indicator.js'];
     const combined = check_files.map((rel) => read_text(GLib.build_filenamev([REPO_ROOT, rel]))).join('\n');
-    const reqs = ['export default class KelpExtension extends Extension', 'this.unload_theme()', 'this.ext.destroy()',
+    const reqs = ['export default class TileExtension extends Extension', 'this.unload_theme()', 'this.ext.destroy()',
         'this.exception_dialog.close()', 'fillPreferencesWindow(window)', 'Adw.PreferencesPage', 'close-request',
         'Settings & About…', 'openPreferences', 'Star on GitHub', 'GNOME Extensions Page (extensions.gnome.org)',
-        'https://extensions.gnome.org/extension/11479/kelp/', 'Default Tiling Mode &amp; Behavior',
+        'https://extensions.gnome.org/extension/11479/tile/', 'Default Tiling Mode &amp; Behavior',
         'Support &amp; Community', 'Tuition, Not Coffee — Help send my daughter to college',
         'https://ubermetroid.github.io/tuition-not-coffee', 'this.hint_signal', 'disconnect(this.hint_signal)',
         'notify::demands-attention', 'restore_edge_tiling', 'destroyOnClose: true', '"51"', 'name="tiling-mode"',
-        'name="enable-shortcuts"', 'name="active-hint-size"', 'name="tile-move-left-global"', 'name="kelp-monitor-left"',
-        'name="kelp-workspace-up"', "'rgb(255,0,0)'", 'Octopus (2D Grid)', 'Seahorse (Scrolling Strip)',
-        'Otter (Floating)', 'Keyboard Shortcuts', 'Focus Follows Mouse', 'Retile Workspace', 'Smart Gaps',
-        "addToStatusArea('kelp'", 'this._clickGesture.set_enabled(false)', 'button-press-event', 'scroll-event',
-        'touch-event', 'icons/kelp-octopus-symbolic.svg', 'icons/kelp-seahorse-symbolic.svg',
-        'icons/kelp-otter-symbolic.svg', 'Octopus (2D BSP)', 'Seahorse (Scrolling Columns)',
-        'Otter (Floating & Snap)', 'Tiling Mode &amp; Window Control', 'Toggle Maximize / Close Focused Window',
-        'v3.0.0', 'match_preset(', 'Three instant layout modes:', '"name": "Studio 2201: Kelp (Auto-Tiler)"',
+        'name="enable-shortcuts"', 'name="active-hint-size"', 'name="tile-move-left-global"', 'name="tile-monitor-left"',
+        'name="tile-workspace-up"', "'rgb(255,0,0)'", 'Grid (2D Grid)', 'Strip (Scrolling Strip)',
+        'Float (Floating)', 'Keyboard Shortcuts', 'Focus Follows Mouse', 'Retile Workspace', 'Smart Gaps',
+        "addToStatusArea('tile'", 'this._clickGesture.set_enabled(false)', 'button-press-event', 'scroll-event',
+        'touch-event', 'icons/tile-grid-symbolic.svg', 'icons/tile-strip-symbolic.svg',
+        'icons/tile-float-symbolic.svg', 'Grid (2D BSP)', 'Strip (Scrolling Columns)',
+        'Float (Floating & Snap)', 'Tiling Mode &amp; Window Control', 'Toggle Maximize / Close Focused Window',
+        'v3.0.0', 'match_preset(', 'Three instant layout modes:', '"name": "Studio 2201: Tile (Auto-Tiler)"',
         'Sync Color Across Suite', 'sync_color_across_suite', 'Select your default layout mode and tiling behavior',
         'Customize the focus border ring and 1-click color presets', 'name="smart-border"', 'name="cycle-column-width"',
         'name="promote-to-master"', 'Smart Focus Border', 'Sync Border Geometry', 'sync_geometry_across_suite'];
     for (const req of reqs) assert(combined.includes(req), `Missing invariant: ${req}`);
     assert(!combined.includes('Rust installer') && !combined.includes('cargo install') &&
-        !combined.toLowerCase().includes('kelp-forest') && !combined.toLowerCase().includes('kelp forest'),
-        'No Rust installer or kelp-forest theme claim');
+        !combined.toLowerCase().includes('tile-forest') && !combined.toLowerCase().includes('tile forest'),
+        'No Rust installer or tile-forest theme claim');
 }
 
 function verify_installed_layout() {
@@ -193,12 +193,12 @@ function verify_source_guards(js_files) {
     const keys = read_text(GLib.build_filenamev([REPO_ROOT, 'shell', 'window', 'keybindings.js']));
     const cw = read_text(GLib.build_filenamev([REPO_ROOT, 'shell', 'window', 'controller_workspace.js']));
     const mt = read_text(GLib.build_filenamev([REPO_ROOT, 'shell', 'engine', 'modal', 'modal_tiler.js']));
-    const xml = read_text(GLib.build_filenamev([REPO_ROOT, 'shell', 'schemas', 'org.gnome.shell.extensions.kelp.gschema.xml']));
+    const xml = read_text(GLib.build_filenamev([REPO_ROOT, 'shell', 'schemas', 'org.gnome.shell.extensions.tile.gschema.xml']));
     const ma = read_text(GLib.build_filenamev([REPO_ROOT, 'shell', 'engine', 'modal', 'modal_actions.js']));
     const ctrl = read_text(GLib.build_filenamev([REPO_ROOT, 'shell', 'window', 'controller.js']));
     assert(border.includes('window_hint_visible(win, this.ext)') && border.includes('dialog_has_focus()') &&
         border.includes('smart_border_hidden(win, this.ext)') && border.includes('addTopChrome') &&
-        !border.includes('kelp-border-normal') && signals.includes('ext.prev_focused[1] = null') &&
+        !border.includes('tile-border-normal') && signals.includes('ext.prev_focused[1] = null') &&
         signals.includes('on_active_workspace') && shell.includes('if (this.awaiting_first_restack) return;') &&
         shell.includes('!actor.is_destroyed()') && !shell.includes('in_destruction') &&
         ctrl.includes('cancel_drag_signal(this)') && !ma.includes('Node.stack_remove(ext.auto_tiler.forest'), 'guards');
@@ -216,7 +216,7 @@ function verify_source_guards(js_files) {
         shell.includes('this.ext.auto_tiler !== null') && cw.includes('layout_rows') && !cw.includes("'hide'") &&
         cw.includes('next_width_preset') && cw.includes('promote_to_master') && keys.includes("'cycle-column-width'") &&
         keys.includes("'promote-to-master'") && !xml.includes("'<Super><Ctrl>Up'") &&
-        !xml.includes("'<Super><Ctrl>Down'"), 'seahorse core & gschema');
+        !xml.includes("'<Super><Ctrl>Down'"), 'strip core & gschema');
     const empty = /(?:^|\n)\s*(?:async\s+|static\s+|get\s+|set\s+)?[A-Za-z_$][\w$]*\s*\([^)]*\)\s*\{\s*\}/;
     for (const file of js_files) {
         const content = read_text(file);

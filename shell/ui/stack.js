@@ -21,7 +21,7 @@ function create_stack_tab(stack, window, active_style) {
     const label = new St.Label({ text: window.title() || window.name() || 'Window', y_align: Clutter.ActorAlign.CENTER });
     const button = new St.Button({
         reactive: true, can_focus: true, track_hover: true, x_expand: true,
-        style_class: 'kelp-tab', style: active_style, child: label,
+        style_class: 'tile-tab', style: active_style, child: label,
     });
     const entry = {
         active: true, entity, meta: window.meta, button, signals: [],
@@ -40,9 +40,9 @@ function create_stack_tab(stack, window, active_style) {
     });
     const on_urgency = () => {
         if (window.meta.demands_attention || window.meta.urgent) {
-            apply_tab_style(button, 'kelp-tab kelp-tab-urgent', URGENT_TAB_STYLE);
-        } else if (entry.active) apply_tab_style(button, 'kelp-tab kelp-tab-active', stack.active_style);
-        else apply_tab_style(button, 'kelp-tab kelp-tab-inactive', INACTIVE_TAB_STYLE);
+            apply_tab_style(button, 'tile-tab tile-tab-urgent', URGENT_TAB_STYLE);
+        } else if (entry.active) apply_tab_style(button, 'tile-tab tile-tab-active', stack.active_style);
+        else apply_tab_style(button, 'tile-tab tile-tab-inactive', INACTIVE_TAB_STYLE);
     };
     entry.urgency_changed = window.meta.connect('notify::urgent', on_urgency);
     entry.attention_changed = window.meta.connect('notify::demands-attention', on_urgency);
@@ -53,7 +53,7 @@ export class Stack {
         Object.assign(this, {
             ext, active: active_entity, active_id: 0, workspace, monitor, tabs: [],
             rect: null, restack: null, active_style: active_tab_style(ext),
-            widgets: { tabs: new St.BoxLayout({ style_class: 'kelp-stack', reactive: true, x_expand: true }) },
+            widgets: { tabs: new St.BoxLayout({ style_class: 'tile-stack', reactive: true, x_expand: true }) },
         });
         global.window_group.add_child(this.widgets.tabs);
         this.restack = global.display.connect('restacked', () => this.restack_tabs());
@@ -116,8 +116,8 @@ export class Stack {
             c.active = is_active;
             if (is_active) {
                 this.active_id = i;
-                apply_tab_style(c.button, 'kelp-tab kelp-tab-active', this.active_style);
-            } else apply_tab_style(c.button, 'kelp-tab kelp-tab-inactive', INACTIVE_TAB_STYLE);
+                apply_tab_style(c.button, 'tile-tab tile-tab-active', this.active_style);
+            } else apply_tab_style(c.button, 'tile-tab tile-tab-inactive', INACTIVE_TAB_STYLE);
             this.comp_show(c.entity, is_active);
         }
         this.restack_tabs();

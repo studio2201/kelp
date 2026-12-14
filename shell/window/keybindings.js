@@ -16,7 +16,7 @@ const WM_SCHEMA = 'org.gnome.desktop.wm.keybindings';
 // whole table from the preferences whenever a keybinding setting changes, so
 // two bindings that share a chord fight over one slot and the winner is the
 // one the hash table hands over last - it can change on any rebuild. These are
-// the stock accelerators that share a chord with kelp: GNOME 51 added
+// the stock accelerators that share a chord with tile: GNOME 51 added
 // toggle-tiled-left and toggle-tiled-right on plain <Super>Left/Right.
 const CLAIMED = Object.freeze({
     'org.gnome.desktop.wm.keybindings': {
@@ -77,7 +77,7 @@ class WmOverrides {
             try {
                 this.schemas.set(id, new Gio.Settings({ schema_id: id }));
             } catch (err) {
-                log.warn(`[kelp] the stock schema ${id} is not there: ${err}`);
+                log.warn(`[tile] the stock schema ${id} is not there: ${err}`);
             }
         }
         return this.schemas.get(id);
@@ -87,7 +87,7 @@ class WmOverrides {
         try {
             return normalize_snapshot(JSON.parse(this.settings.get_string(SNAPSHOT_KEY) || '{}'));
         } catch (err) {
-            log.warn(`[kelp] the accelerator snapshot is unreadable: ${err}`);
+            log.warn(`[tile] the accelerator snapshot is unreadable: ${err}`);
             return {};
         }
     }
@@ -133,7 +133,7 @@ class WmOverrides {
         this._write_snapshot(originals);
         for (const { settings, key, next } of pending) settings.set_strv(key, next);
         this.originals = originals;
-        log.debug(`[kelp] the stock accelerators of ${Object.keys(originals).join(',')} are suppressed`);
+        log.debug(`[tile] the stock accelerators of ${Object.keys(originals).join(',')} are suppressed`);
     }
 
     restore() {
@@ -146,7 +146,7 @@ class WmOverrides {
         }
         this._write_snapshot({});
         this.originals = null;
-        log.debug('[kelp] the stock accelerators are restored');
+        log.debug('[tile] the stock accelerators are restored');
     }
 }
 
@@ -177,12 +177,12 @@ export class Keybindings {
             'tile-move-up-global': () => ext.move_global(1),
             'tile-move-right-global': () => ext.move_global(2),
             'tile-move-down-global': () => ext.move_global(3),
-            'kelp-monitor-left': () => move_window_to_monitor(ext, Meta.DisplayDirection.LEFT),
-            'kelp-monitor-right': () => move_window_to_monitor(ext, Meta.DisplayDirection.RIGHT),
-            'kelp-monitor-up': () => move_window_to_monitor(ext, Meta.DisplayDirection.UP),
-            'kelp-monitor-down': () => move_window_to_monitor(ext, Meta.DisplayDirection.DOWN),
-            'kelp-workspace-up': () => move_window_to_workspace(ext, Meta.MotionDirection.UP),
-            'kelp-workspace-down': () => move_window_to_workspace(ext, Meta.MotionDirection.DOWN),
+            'tile-monitor-left': () => move_window_to_monitor(ext, Meta.DisplayDirection.LEFT),
+            'tile-monitor-right': () => move_window_to_monitor(ext, Meta.DisplayDirection.RIGHT),
+            'tile-monitor-up': () => move_window_to_monitor(ext, Meta.DisplayDirection.UP),
+            'tile-monitor-down': () => move_window_to_monitor(ext, Meta.DisplayDirection.DOWN),
+            'tile-workspace-up': () => move_window_to_workspace(ext, Meta.MotionDirection.UP),
+            'tile-workspace-down': () => move_window_to_workspace(ext, Meta.MotionDirection.DOWN),
         };
     }
 
@@ -219,7 +219,7 @@ export class Keybindings {
             }
         }
         // Only the call that drops every binding restores the stock ones: the
-        // management mode swaps its own set in and out while kelp stays on.
+        // management mode swaps its own set in and out while tile stays on.
         if (!keybindings) this.wm.restore();
         return this;
     }

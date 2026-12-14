@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<schemalist gettext-domain="kelp@studio2201.github.io">
-    <schema id="org.gnome.shell.extensions.kelp" path="/org/gnome/shell/extensions/kelp/">
+<schemalist gettext-domain="tile@studio2201.github.io">
+    <schema id="org.gnome.shell.extensions.tile" path="/org/gnome/shell/extensions/tile/">
         <!-- Appearance Options -->
         <key type="b" name="active-hint">
             <default>true</default>
@@ -76,8 +76,8 @@
         </key>
 
         <key type="s" name="tiling-mode">
-            <default>'octopus'</default>
-            <summary>Active Kelp tiling mode: octopus (2D BSP), seahorse (Niri scrolling columns), or otter (floating)</summary>
+            <default>'grid'</default>
+            <summary>Active Tile tiling mode: grid (2D BSP), strip (Niri scrolling columns), or float (floating)</summary>
         </key>
 
         <key type="b" name="stacking-with-mouse">
@@ -92,7 +92,7 @@
 
         <key type="b" name="enable-shortcuts">
             <default>true</default>
-            <summary>Enable all Kelp keyboard shortcuts</summary>
+            <summary>Enable all Tile keyboard shortcuts</summary>
         </key>
 
         <!-- Focus Shifting -->
@@ -205,7 +205,7 @@
 
         <key type="as" name="cycle-column-width">
             <default><![CDATA[['<Super>r']]]></default>
-            <summary>Cycle Seahorse column width preset (33%, 50%, 67%, 100%)</summary>
+            <summary>Cycle Strip column width preset (33%, 50%, 67%, 100%)</summary>
         </key>
 
         <key type="as" name="promote-to-master">
@@ -256,32 +256,32 @@
         </key>
 
         <!-- Workspace & Monitor Management -->
-        <key type="as" name="kelp-workspace-down">
+        <key type="as" name="tile-workspace-down">
             <default><![CDATA[['<Super><Shift>Page_Down','<Super><Alt><Shift>Down','<Super><Alt><Shift>j']]]></default>
             <summary>Move window to the lower workspace</summary>
         </key>
 
-        <key type="as" name="kelp-workspace-up">
+        <key type="as" name="tile-workspace-up">
             <default><![CDATA[['<Super><Shift>Page_Up','<Super><Alt><Shift>Up','<Super><Alt><Shift>k']]]></default>
             <summary>Move window to the upper workspace</summary>
         </key>
 
-        <key type="as" name="kelp-monitor-down">
+        <key type="as" name="tile-monitor-down">
             <default><![CDATA[['<Super><Shift><Primary>Down','<Super><Shift><Primary>KP_Down','<Super><Shift><Primary>j']]]></default>
             <summary>Move window to the lower monitor</summary>
         </key>
 
-        <key type="as" name="kelp-monitor-up">
+        <key type="as" name="tile-monitor-up">
             <default><![CDATA[['<Super><Shift><Primary>Up','<Super><Shift><Primary>KP_Up','<Super><Shift><Primary>k']]]></default>
             <summary>Move window to the upper monitor</summary>
         </key>
 
-        <key type="as" name="kelp-monitor-left">
+        <key type="as" name="tile-monitor-left">
             <default><![CDATA[['<Super><Shift><Primary>Left','<Super><Shift><Primary>KP_Left','<Super><Shift><Primary>h']]]></default>
             <summary>Move window to the leftward monitor</summary>
         </key>
 
-        <key type="as" name="kelp-monitor-right">
+        <key type="as" name="tile-monitor-right">
             <default><![CDATA[['<Super><Shift><Primary>Right','<Super><Shift><Primary>KP_Right','<Super><Shift><Primary>l']]]></default>
             <summary>Move window to the rightward monitor</summary>
         </key>
@@ -298,7 +298,7 @@
 
         <key type="s" name="wm-overrides">
             <default>'{}'</default>
-            <summary>Snapshot of the stock window-manager accelerators kelp suppressed</summary>
+            <summary>Snapshot of the stock window-manager accelerators tile suppressed</summary>
         </key>
 
         <key type="u" name="log-level">

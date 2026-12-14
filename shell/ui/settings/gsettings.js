@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Typed wrapper (ExtensionSettings) over Kelp and GNOME desktop GSettings schemas.
+// Typed wrapper (ExtensionSettings) over Tile and GNOME desktop GSettings schemas.
 
 import Gio from 'gi://Gio';
 import { format_rgba, parse_rgba } from './color.js';
@@ -21,7 +21,7 @@ const BOOL_KEYS = Object.freeze(['active-hint', 'enable-shortcuts', 'mouse-curso
 const UINT_KEYS = Object.freeze(['active-hint-border-radius', 'active-hint-size', 'column-size',
     'gap-inner', 'gap-outer', 'log-level', 'max-window-width', 'mouse-cursor-focus-location', 'row-size']);
 
-export const TILING_MODES = Object.freeze(['octopus', 'seahorse', 'otter']);
+export const TILING_MODES = Object.freeze(['grid', 'strip', 'float']);
 
 export class ExtensionSettings {
     constructor(ext_settings) {
@@ -63,14 +63,14 @@ export class ExtensionSettings {
     tiling_mode() {
         return this._cached('ext:tiling-mode', () => {
             const raw = this.ext.get_string('tiling-mode');
-            return TILING_MODES.includes(raw) ? raw : 'octopus';
+            return TILING_MODES.includes(raw) ? raw : 'grid';
         });
     }
 
     set_tiling_mode(mode) {
-        const valid = TILING_MODES.includes(mode) ? mode : 'octopus';
+        const valid = TILING_MODES.includes(mode) ? mode : 'grid';
         if (this.tiling_mode() !== valid) this.ext.set_string('tiling-mode', valid);
-        const should_tile = valid !== 'otter';
+        const should_tile = valid !== 'float';
         if (this.tile_by_default() !== should_tile) this.ext.set_boolean('tile-by-default', should_tile);
     }
 
@@ -78,7 +78,7 @@ export class ExtensionSettings {
         const b = Boolean(enable);
         if (this.tile_by_default() !== b) this.ext.set_boolean('tile-by-default', b);
         const current = this.tiling_mode();
-        const next = b ? (current === 'otter' ? 'octopus' : current) : 'otter';
+        const next = b ? (current === 'float' ? 'grid' : current) : 'float';
         if (current !== next) this.ext.set_string('tiling-mode', next);
     }
 
@@ -122,7 +122,7 @@ export class ExtensionSettings {
     reset_defaults() {
         this.ext.delay();
         try {
-            this.set_tiling_mode('octopus');
+            this.set_tiling_mode('grid');
             this.set_enable_shortcuts(true);
             this.set_smart_border(false);
             this.set_smart_gaps(false);
