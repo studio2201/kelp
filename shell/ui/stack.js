@@ -1,26 +1,21 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Tabbed window stack container managing St.BoxLayout tab headers and actor visibility.
-
 import Clutter from 'gi://Clutter';
 import St from 'gi://St';
 import * as Ecs from '../../core/engine/ecs/world.js';
 import { is_on_active_workspace } from '../../core/engine/tilers.js';
 import { text_color_for_css } from './settings/color.js';
-
 const TAB_HEIGHT = 24;
 const INACTIVE_TAB_STYLE = null;
 const URGENT_TAB_STYLE = 'background: #712600; color: white;';
-
 function apply_tab_style(button, style_class, style) {
     button.style_class = style_class;
     button.style = style;
 }
-
 function active_tab_style(ext) {
     const color = ext.settings.hint_color_rgba();
     return `background: ${color}; color: ${text_color_for_css(color)};`;
 }
-
 function create_stack_tab(stack, window, active_style) {
     const ext = stack.ext, entity = window.entity;
     const label = new St.Label({ text: window.title() || window.name() || 'Window', y_align: Clutter.ActorAlign.CENTER });
@@ -53,7 +48,6 @@ function create_stack_tab(stack, window, active_style) {
     entry.attention_changed = window.meta.connect('notify::demands-attention', on_urgency);
     return entry;
 }
-
 export class Stack {
     constructor(ext, active_entity, workspace, monitor = 0) {
         Object.assign(this, {
@@ -72,11 +66,9 @@ export class Stack {
             }
         });
     }
-
     on_active_workspace() {
         return this.ext.should_ignore_workspace(this.monitor) || this.workspace === this.ext.active_workspace();
     }
-
     sync_visibility(overview_visible = false) {
         if (!this.widgets) return;
         const on_active_ws = this.on_active_workspace();
@@ -96,7 +88,6 @@ export class Stack {
             this.restack_tabs();
         }
     }
-
     restack_tabs() {
         const win = this.widgets ? this.ext.windows.get(this.active) : null;
         if (!win) return;
@@ -109,7 +100,6 @@ export class Stack {
             group.set_child_below_sibling(this.widgets.tabs, actor);
         }
     }
-
     add(window, activate = true) {
         if (this.tabs.some((c) => Ecs.entity_eq(c.entity, window.entity))) return;
         const entry = create_stack_tab(this, window, this.active_style);
@@ -187,12 +177,24 @@ export class Stack {
     }
 
     tab_disconnect(c) {
-        for (const s of c.signals) try { c.button.disconnect(s); } catch (_e) {}
+        for (const s of c.signals) {
+            try {
+                c.button.disconnect(s);
+            } catch (_e) {
+                /* ignore disposed button */
+            }
+        }
         c.signals = [];
         const meta = c.meta ?? this.ext.windows.get(c.entity)?.meta;
         for (const key of ['window_changed', 'urgency_changed', 'attention_changed']) {
             if (!c[key]) continue;
-            if (meta) try { meta.disconnect(c[key]); } catch (_e) {}
+            if (meta) {
+                try {
+                    meta.disconnect(c[key]);
+                } catch (_e) {
+                    /* ignore disposed meta */
+                }
+            }
             c[key] = null;
         }
         c.meta = null;

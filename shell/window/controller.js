@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Primary ECS World and window controller (`Ext extends Ecs.World`) coordinating tiling and UI.
-
 import Meta from 'gi://Meta';
 import St from 'gi://St';
 import * as Ecs from '../../core/engine/ecs/world.js';
@@ -22,7 +21,6 @@ import { Keybindings } from './keybindings.js';
 import * as Display from './controller_display.js';
 import * as Workspace from './controller_workspace.js';
 import { attach_controller_signals, await_first_restack, cancel_drag_signal } from './controller_signals.js';
-
 export class Ext extends Ecs.World {
     constructor(extension) {
         super();
@@ -57,7 +55,6 @@ export class Ext extends Ecs.World {
             throw err;
         }
     }
-
     _create_tiler_for_mode(mode) {
         if (mode === 'octopus') {
             const f = new Forest()
@@ -67,7 +64,6 @@ export class Ext extends Ecs.World {
         }
         return mode === 'seahorse' ? new SeahorseTiler(this.register_storage()) : null;
     }
-
     _destroy_auto_tiler() {
         if (!this.auto_tiler) return;
         const old_att = this.auto_tiler.attached;
@@ -75,14 +71,12 @@ export class Ext extends Ecs.World {
         this.unregister_storage(old_att);
         this.auto_tiler = null;
     }
-
     _remove_signal(entry, disconnect = true) {
         if (!entry) return;
         if (disconnect) entry[0].disconnect(entry[1]);
         const idx = this.signals.indexOf(entry);
         if (idx !== -1) this.signals.splice(idx, 1);
     }
-
     register(event) { this.events?.send(event, (ev) => this.run(ev)); }
     register_fn(callback) { this.register(log.ExtEvent.Callback(callback)); }
 
@@ -237,7 +231,13 @@ export class Ext extends Ecs.World {
         this.events?.stop();
         this.tiler?.disable();
         this.keybindings?.disable();
-        for (const [obj, sig] of this.signals) try { obj.disconnect(sig); } catch (_e) {}
+        for (const [obj, sig] of this.signals) {
+            try {
+                obj.disconnect(sig);
+            } catch (_e) {
+                /* ignore disposed object during teardown */
+            }
+        }
         this._destroy_auto_tiler();
         this.clear_seahorse_peeks();
         Display.restore_edge_tiling(this);
