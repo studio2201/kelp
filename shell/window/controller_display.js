@@ -170,16 +170,21 @@ export function attach_display_signals(ext, connect, display) {
 }
 
 export function unload_theme(ext) {
-    if (!ext.current_style) return;
-    try {
-        const theme = St.ThemeContext.get_for_stage(global.stage).get_theme() ?? ext.current_theme;
-        theme?.unload_stylesheet(ext.current_style);
-    } catch (e) {
-        log.debug(`failed to unload theme stylesheet: ${e}`);
-    }
+    const style = ext.current_style;
+    if (!style) return;
+    const was = ext._loading_theme;
+    ext._loading_theme = true;
     ext.current_style = null;
     ext._current_style_name = null;
-    ext.current_theme = null;
+    try {
+        const theme = St.ThemeContext.get_for_stage(global.stage).get_theme() ?? ext.current_theme;
+        theme?.unload_stylesheet(style);
+    } catch (e) {
+        log.debug(`failed to unload theme stylesheet: ${e}`);
+    } finally {
+        ext._loading_theme = was;
+        ext.current_theme = null;
+    }
 }
 
 export function load_theme(ext) {

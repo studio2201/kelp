@@ -70,6 +70,7 @@ export class OctopusTiler {
         }
         if (fork.is_toplevel && fork.smart_gapped && fork.right) {
             fork.smart_gapped = false;
+            attachee.smart_gapped = false;
             fork.set_area(clamp_toplevel_rect(ext, fork.monitor, false));
         }
         tile ? this.tile(ext, fork, fork.area.clone()) : this.forest.measure(ext, fork, fork.area.clone());
