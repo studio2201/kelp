@@ -138,7 +138,16 @@ export function attach_controller_signals(ext) {
         () => ext.register_fn(() => ext.show_border_on_focused()));
     connect(Main.layoutManager, 'monitors-changed', () => update_display_configuration(ext, false));
 
+    const sync_workspaces = () => {
+        const drifted = [];
+        for (const [, w] of ext.windows.iter()) if (w.workspace_id() !== w.known_workspace) drifted.push(w);
+        if (ext.auto_tiler) for (const w of drifted) ext.auto_tiler.detach_window(ext, w.entity, false, true);
+        for (const w of drifted) w.workspace_changed();
+    };
+    connect(wsm, 'workspace-removed', sync_workspaces);
+    connect(wsm, 'workspaces-reordered', sync_workspaces);
     connect(wsm, 'active-workspace-changed', () => {
+        sync_workspaces();
         ext.hide_all_borders();
         if (ext.auto_tiler) {
             ext.auto_tiler.sync_workspace_visibility?.(ext);

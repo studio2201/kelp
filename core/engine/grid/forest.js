@@ -184,9 +184,12 @@ export class Forest extends Ecs.World {
                     for (const obj of [cf, st]) {
                         if (obj) Object.assign(obj, { monitor: next_mon, workspace: ws });
                     }
-                    if (n.inner.kind === Node.NodeKind.STACK) {
-                        for (const we of n.inner.entities) ext.monitors.insert(we, [next_mon, ws]);
-                    } else if (n.inner.kind === Node.NodeKind.WINDOW) ext.monitors.insert(n.inner.entity, [next_mon, ws]);
+                    const set_ws = (e) => {
+                        ext.monitors.insert(e, [next_mon, ws]);
+                        if (ext.windows?.get?.(e)) ext.windows.get(e).known_workspace = ws;
+                    };
+                    if (n.inner.kind === Node.NodeKind.STACK) for (const we of n.inner.entities) set_ws(we);
+                    else if (n.inner.kind === Node.NodeKind.WINDOW) set_ws(n.inner.entity);
                 }
             }
             ext.auto_tiler.update_toplevel(ext, fork, next_mon, smart_gaps);
