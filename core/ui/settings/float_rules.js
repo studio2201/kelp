@@ -60,6 +60,8 @@ const REGEX_CACHE = new Map();
 const MAX_PATTERN_LEN = 256;
 const MAX_TARGET_LEN = 512;
 const NESTED_QUANT_RX = /\([^()]*[+*][^()]*\)[+*?{]/;
+// Alternation whose branches can match the same text, repeated: (a|a)*$ style blowups.
+const ALT_REPEAT_RX = /\\([^()]*\|[^()]*\\)[+*?{]/;
 const REGEX_META_RX = /[\\^$.*+?()[\]{}|]/;
 const escape_re = (s) => s.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&');
 
@@ -93,7 +95,7 @@ function safe_regex_match(pattern, target) {
     try {
         let rx = REGEX_CACHE.get(pattern);
         if (!rx) {
-            if (NESTED_QUANT_RX.test(pattern)) return false;
+            if (NESTED_QUANT_RX.test(pattern) || ALT_REPEAT_RX.test(pattern)) return false;
             if (REGEX_CACHE.size >= MAX_RULE_COUNT) REGEX_CACHE.clear();
             rx = new RegExp(pattern, 'i');
             REGEX_CACHE.set(pattern, rx);

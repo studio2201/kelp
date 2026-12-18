@@ -71,7 +71,8 @@ function on_grab_start(ext, meta_win, op) {
 
 function on_grab_end(ext, meta_win, op) {
     cancel_drag_signal(ext);
-    ext.overlay.visible = false;
+    // Keep the overlay up while modal tiling owns a window, otherwise keyboard moves no-op.
+    if (!ext.tiler?.window) ext.overlay.visible = false;
 
     const win = ext.get_window(meta_win);
     if (!win) return;

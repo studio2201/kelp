@@ -186,7 +186,7 @@ export function build_shortcuts_page() {
     return page;
 }
 
-export function build_about_page(version_name = 'v3.0.0') {
+export function build_about_page(version_name = 'v3.0.1') {
     const page = new Adw.PreferencesPage({
         title: 'About & Support',
         icon_name: 'help-about-symbolic',
@@ -202,7 +202,7 @@ export function build_about_page(version_name = 'v3.0.0') {
         title: 'Tile Release Version',
         subtitle: 'Zero-subprocess, zero-telemetry Wayland tiling extension for GNOME Shell',
     });
-    const clean_ver = String(version_name || '3.0.0').replace(/^v/, '');
+    const clean_ver = String(version_name || '3.0.1').replace(/^v/, '');
     ver_row.add_suffix(new Gtk.Label({
         label: `v${clean_ver}`, valign: Gtk.Align.CENTER, css_classes: ['monospace'],
     }));

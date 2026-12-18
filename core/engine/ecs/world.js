@@ -94,6 +94,7 @@ export class World {
         this.storages = [];
         this.tags_ = [];
         this.free_slots = [];
+        this.free_set = new Set();
     }
 
     get capacity() {
@@ -111,6 +112,7 @@ export class World {
     create_entity() {
         const slot = this.free_slots.pop();
         if (slot !== undefined) {
+            this.free_set.delete(slot);
             const prev = this.entities_[slot];
             const entity = entity_new(slot, prev[1] + 1);
             this.entities_[slot] = entity;
@@ -123,12 +125,15 @@ export class World {
     }
 
     delete_entity(entity) {
-        if (!entity || !entity_eq(this.entities_[entity[0]], entity) || this.free_slots.includes(entity[0])) return;
+        // O(1) double-delete guard via free_set (entities_ keeps the stale entry so the
+        // generation check still works for re-used slots).
+        if (!entity || !entity_eq(this.entities_[entity[0]], entity) || this.free_set.has(entity[0])) return;
         this.tags(entity)?.clear();
         for (const storage of this.storages) {
             storage.remove(entity);
         }
         this.free_slots.push(entity[0]);
+        this.free_set.add(entity[0]);
     }
 
     add_tag(entity, tag) {

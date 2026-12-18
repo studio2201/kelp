@@ -35,7 +35,10 @@ export function detach_from_forest(forest, ext, fork_entity, window) {
                     const pfork = reassign_child_to_parent(forest, fork_entity, parent, fork.left);
                     reflow_fork = pfork ? [parent, pfork] : null;
                 }
-            } else [forest.delete_entity(fork.entity), (reflow_fork = null)];
+            } else {
+                forest.delete_entity(fork.entity);
+                reflow_fork = null;
+            }
         });
     } else if (fork.right) {
         const right = detach_right_branch(forest, ext, fork_entity, fork, parent, window);

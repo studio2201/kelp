@@ -173,7 +173,8 @@ export function switch_mode(ext, mode) {
         ext.indicator?.sync_mode(target);
         if (target !== 'strip') {
             for (const [, win] of ext.windows.iter()) {
-                if (!win.meta?.minimized && !(win.stack_Previously_hidden = false)) {
+                if (!win.meta?.minimized) {
+                    win.stack_Previously_hidden = false;
                     win.meta?.get_compositor_private?.()?.show?.();
                 }
             }

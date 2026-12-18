@@ -128,7 +128,7 @@ function verify_boundaries_and_invariants() {
         'touch-event', 'icons/tile-grid-symbolic.svg', 'icons/tile-strip-symbolic.svg',
         'icons/tile-float-symbolic.svg', 'Grid (2D BSP)', 'Strip (Scrolling Columns)',
         'Float (Floating & Snap)', 'Tiling Mode &amp; Window Control', 'Toggle Maximize / Close Focused Window',
-        'v3.0.0', 'match_preset(', 'Three instant layout modes:', '"name": "Studio 2201: Tile (Auto-Tiler)"',
+        'v3.0.1', 'match_preset(', 'Three instant layout modes:', '"name": "Studio 2201: Tile (Auto-Tiler)"',
         'Sync Color Across Suite', 'sync_color_across_suite', 'Select your default layout mode and tiling behavior',
         'Customize the focus border ring and 1-click color presets', 'name="smart-border"', 'name="cycle-column-width"',
         'name="promote-to-master"', 'Smart Focus Border', 'Sync Border Geometry', 'sync_geometry_across_suite'];

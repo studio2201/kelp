@@ -110,7 +110,7 @@ export class Ext extends Ecs.World {
         const win = this.windows.get(entity);
         if (!win) return;
         if (Ecs.entity_eq(this.grab_op?.entity, entity)) {
-            [win.grab = false, cancel_drag_signal(this)];
+            win.grab = false; cancel_drag_signal(this);
             if (this.overlay) this.overlay.visible = false;
         }
         if (this.tiler && Ecs.entity_eq(this.tiler.window, entity)) this.tiler.exit(this);
